@@ -58,14 +58,14 @@ class Palette(
 
     private fun darkScheme(): ColorScheme {
         val p = Color(dark); val n = Color(night); val ink = lerp(Color.White, Color(tint), 0.1f)
-        val s = lerp(Color(second), Color.White, 0.6f); val t = lerp(Color(third), Color.White, 0.6f)
+        val s = lerp(Color(second), Color.White, 0.45f); val t = lerp(Color(third), Color.White, 0.45f)
         fun rise(a: Float) = lerp(n, lerp(Color(tint), Color.White, 0.4f), a)
         fun box(c: Color) = lerp(n, c, 0.3f)
         fun onBox(c: Color) = lerp(c, Color.White, 0.5f)
         fun on(c: Color) = lerp(c, Color.Black, 0.75f)
         return darkColorScheme(
             primary = p, onPrimary = on(p), primaryContainer = box(p), onPrimaryContainer = onBox(p), inversePrimary = Color(light),
-            secondary = s, onSecondary = on(s), secondaryContainer = box(s), onSecondaryContainer = onBox(s),
+            secondary = s, onSecondary = on(s), secondaryContainer = lerp(n, s, 0.4f), onSecondaryContainer = onBox(s),
             tertiary = t, onTertiary = on(t), tertiaryContainer = box(t), onTertiaryContainer = onBox(t),
             background = n, onBackground = ink, surface = n, onSurface = ink,
             surfaceVariant = rise(0.2f), onSurfaceVariant = lerp(ink, n, 0.25f), surfaceTint = p,

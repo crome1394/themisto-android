@@ -118,7 +118,7 @@ private fun MiniPlayer(nav: Nav) {
     val drag = rememberDraggableState { d -> dragged += d; if (dragged < -need) open = true else if (dragged > need) open = false }
     Card(Modifier.padding(horizontal = 8.dp, vertical = 6.dp).draggable(drag, Orientation.Vertical, onDragStarted = { dragged = 0f })
         .semantics { customActions = listOf(CustomAccessibilityAction(if (open) "Hide controls" else "Show controls") { open = !open; true }) },
-        shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)) {
+        shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface)) {
         Column {
             Box(Modifier.fillMaxWidth().padding(top = 5.dp), Alignment.Center) {
                 Box(Modifier.size(32.dp, 4.dp).background(LocalContentColor.current.copy(alpha = 0.35f), CircleShape))

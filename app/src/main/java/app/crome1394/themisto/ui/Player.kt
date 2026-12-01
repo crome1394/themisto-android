@@ -118,7 +118,8 @@ fun SeekBar(pos: Long, dur: Long, seek: (Long) -> Unit) {
     val d = dur.coerceAtLeast(1)
     val shown = drag?.let { (it * d).toLong() } ?: pos
     Column(Modifier.fillMaxWidth()) {
-        Slider(drag ?: (pos.toFloat() / d).coerceIn(0f, 1f), { drag = it }, onValueChangeFinished = { drag?.let { seek((it * d).toLong()) }; drag = null })
+        Slider(drag ?: (pos.toFloat() / d).coerceIn(0f, 1f), { drag = it }, onValueChangeFinished = { drag?.let { seek((it * d).toLong()) }; drag = null },
+            colors = SliderDefaults.colors(inactiveTrackColor = LocalContentColor.current.copy(alpha = 0.22f)))
         Row { Text(clock(shown), style = MaterialTheme.typography.labelMedium); Spacer(Modifier.weight(1f)); Text("-" + clock(dur - shown), style = MaterialTheme.typography.labelMedium) }
     }
 }
@@ -146,7 +147,8 @@ fun SpeedRow(m: MediaController?) {
     LaunchedEffect(scroll.maxValue) { if (i >= 0) scroll.scrollTo(scroll.maxValue * i / (PlaybackService.SPEEDS.size - 1)) }
     Row(Modifier.fillMaxWidth().horizontalScroll(scroll), Arrangement.spacedBy(8.dp)) {
         PlaybackService.SPEEDS.forEach { v ->
-            FilterChip(abs(v - speed) < 0.01f, { m?.playbackParameters = PlaybackParameters(v) }, { Text(PlayerWidget.speedText(v)) })
+            FilterChip(abs(v - speed) < 0.01f, { m?.playbackParameters = PlaybackParameters(v) }, { Text(PlayerWidget.speedText(v)) },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary))
         }
     }
 }
