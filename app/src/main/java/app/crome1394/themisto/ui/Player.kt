@@ -12,7 +12,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.AnnotatedString
@@ -120,7 +125,34 @@ fun SeekBar(pos: Long, dur: Long, seek: (Long) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Slider(drag ?: (pos.toFloat() / d).coerceIn(0f, 1f), { drag = it }, onValueChangeFinished = { drag?.let { seek((it * d).toLong()) }; drag = null },
             colors = SliderDefaults.colors(inactiveTrackColor = LocalContentColor.current.copy(alpha = 0.22f)))
+        Ruler(shown.toFloat() / d)
         Row { Text(clock(shown), style = MaterialTheme.typography.labelMedium); Spacer(Modifier.weight(1f)); Text("-" + clock(dur - shown), style = MaterialTheme.typography.labelMedium) }
+    }
+}
+
+/** Ruler marks under the seek bar, every 2.5%: taller at 5, 10 and 25, named at the quarters. Those behind the position light up. */
+@Composable
+private fun Ruler(at: Float) {
+    val measure = rememberTextMeasurer()
+    val on = MaterialTheme.colorScheme.primary
+    val off = LocalContentColor.current
+    val style = MaterialTheme.typography.labelSmall
+    Canvas(Modifier.fillMaxWidth().height(26.dp)) {
+        // The slider's thumb is 4dp wide and stays inside the track, so 0% sits 2dp in.
+        val inset = 2.dp.toPx()
+        val w = size.width - inset * 2
+        for (i in 0..40) {
+            val x = inset + w * i / 40
+            val quarter = i % 10 == 0
+            val h = when { quarter -> 10.dp; i % 4 == 0 -> 7.dp; i % 2 == 0 -> 5.dp; else -> 3.dp }.toPx()
+            val lit = i / 40f <= at
+            val color = if (lit) on else off.copy(alpha = if (quarter) 0.6f else 0.35f)
+            drawLine(color, Offset(x, 0f), Offset(x, h), (if (quarter) 2.dp else 1.25.dp).toPx(), StrokeCap.Round)
+            if (quarter) {
+                val t = measure.measure(if (i == 0) "0" else "${i * 5 / 2}%", style.copy(color = if (lit) on else off.copy(alpha = 0.75f), fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Normal))
+                drawText(t, topLeft = Offset((x - t.size.width / 2f).coerceIn(0f, size.width - t.size.width), 11.dp.toPx()))
+            }
+        }
     }
 }
 
