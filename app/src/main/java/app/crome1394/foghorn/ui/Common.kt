@@ -145,7 +145,7 @@ fun Swipeable(right: Swipe?, left: Swipe?, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, drag: ((openMenu: () -> Unit) -> Modifier)? = null) {
+fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, showHost: Boolean = false, drag: ((openMenu: () -> Unit) -> Modifier)? = null) {
     val scope = App.it.scope
     val repo = App.it.repo
     var menu by remember { mutableStateOf(false) }
@@ -165,7 +165,7 @@ fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, drag: ((openMenu: () 
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp).alpha(if (r.e.played) 0.5f else 1f)) {
                     Text(r.e.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge,
                         fontWeight = if (r.e.inbox) FontWeight.SemiBold else FontWeight.Normal)
-                    Text(meta(r, showFeed), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(meta(r, showFeed, showHost), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     status(r)?.let { (t, bad) -> Text(t, style = MaterialTheme.typography.labelMedium, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
                     if (r.e.positionMs > 0 && r.e.durationMs > 0)
                         LinearProgressIndicator({ (r.e.positionMs.toFloat() / r.e.durationMs).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(top = 6.dp).height(3.dp), drawStopIndicator = {})
@@ -198,10 +198,10 @@ fun share(c: android.content.Context, r: Row) {
     c.startActivity(Intent.createChooser(i, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-private fun meta(r: Row, feed: Boolean): String {
+private fun meta(r: Row, feed: Boolean, host: Boolean): String {
     val left = r.e.durationMs - r.e.positionMs
     return listOfNotNull(
-        r.feedTitle.takeIf { feed }, day(r.e.pubDate), "Video".takeIf { r.e.video }, "Saved".takeIf { r.e.saved },
+        r.feedTitle.takeIf { feed }, r.e.author.takeIf { host && it.isNotEmpty() }, day(r.e.pubDate), "Video".takeIf { r.e.video }, "Saved".takeIf { r.e.saved },
         when { r.e.durationMs <= 0 -> null; r.e.positionMs > 0 -> length(left) + " left"; else -> length(r.e.durationMs) },
     ).joinToString(" · ")
 }

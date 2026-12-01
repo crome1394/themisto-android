@@ -204,6 +204,7 @@ fun AddScreen(nav: Nav) {
 fun FeedScreen(nav: Nav, id: Long) {
     val feed by remember(id) { App.it.repo.feeds.watch(id) }.collectAsStateWithLifecycle(null)
     val rows by remember(id) { App.it.repo.episodes.forFeed(id) }.collectAsStateWithLifecycle(emptyList())
+    val hosts = remember(rows) { rows.asSequence().map { it.e.author }.filter { it.isNotEmpty() }.distinct().take(2).count() > 1 }
     var hide by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var icon by remember { mutableStateOf(false) }
@@ -233,7 +234,7 @@ fun FeedScreen(nav: Nav, id: Long) {
                 AssistChip({ nav.go("auto/$id") }, { Text(autoText(f)) }, Modifier.padding(horizontal = 16.dp), leadingIcon = { Icon(Icons.Default.DownloadForOffline, null, Modifier.size(18.dp)) })
                 if (f.error.isNotEmpty()) Text("Last update failed: ${f.error}", Modifier.padding(16.dp, 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            items(rows.filter { !hide || !it.e.played }, key = { it.e.id }) { r -> Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EpisodeRow(r, nav, showFeed = false) } }
+            items(rows.filter { !hide || !it.e.played }, key = { it.e.id }) { r -> Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EpisodeRow(r, nav, showFeed = false, showHost = hosts) } }
         }
     }
     if (askPlayed) AlertDialog({ askPlayed = false }, title = { Text("Mark all as played?") }, text = { Text("They also leave the inbox and queue.") },
