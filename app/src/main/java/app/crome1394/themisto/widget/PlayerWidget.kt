@@ -25,6 +25,9 @@ import app.crome1394.themisto.data.Row
 import app.crome1394.themisto.play.Now
 import app.crome1394.themisto.play.PlaybackService
 import app.crome1394.themisto.play.PlayerLink
+import androidx.compose.ui.graphics.toArgb
+import app.crome1394.themisto.ui.Mode
+import app.crome1394.themisto.ui.Themes
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
@@ -42,8 +45,8 @@ data class WidgetStyle(
     }
 
     companion object {
-        const val SYSTEM = 0; const val LIGHT = 1; const val DARK = 2; const val BLACK = 3
-        val THEMES = listOf("System", "Light", "Dark", "Black")
+        const val SYSTEM = 0; const val LIGHT = 1; const val DARK = 2; const val BLACK = 3; const val APP = 4
+        val THEMES = listOf("System", "Light", "Dark", "Black", "App theme")
         /** Text and button color: matching the background, or fixed for see-through widgets. */
         val INKS = listOf("Match", "White", "Black")
         val TAPS = listOf("Player", "Queue", "Inbox", "Podcasts")
@@ -166,9 +169,15 @@ class PlayerWidget : AppWidgetProvider() {
         private val light = Triple(0xFFF7F7FA.toInt(), 0xFF1A1C1E.toInt(), 0xFF5A5F66.toInt())
         private val dark = Triple(0xFF1E2124.toInt(), 0xFFF0F1F3.toInt(), 0xFFB0B5BC.toInt())
         private val black = Triple(Color.BLACK, Color.WHITE, 0xFFB0B5BC.toInt())
-        private val day = when (theme) { WidgetStyle.DARK -> dark; WidgetStyle.BLACK -> black; WidgetStyle.LIGHT -> light
+        private fun app(dark: Boolean): Triple<Int, Int, Int> {
+            val p = App.it.prefs
+            val d = when (p.mode.value) { Mode.LIGHT -> false; Mode.DARK -> true; else -> dark }
+            val s = Themes.scheme(c, p.theme.value, d, p.black.value)
+            return Triple(s.surfaceContainer.toArgb(), s.onSurface.toArgb(), s.onSurfaceVariant.toArgb())
+        }
+        private val day = when (theme) { WidgetStyle.APP -> app(false); WidgetStyle.DARK -> dark; WidgetStyle.BLACK -> black; WidgetStyle.LIGHT -> light
             else -> if (Build.VERSION.SDK_INT >= 31) Triple(res(android.R.color.system_accent1_50, light.first), res(android.R.color.system_accent1_900, light.second), res(android.R.color.system_accent1_700, light.third)) else light }
-        private val night = when (theme) { WidgetStyle.DARK -> dark; WidgetStyle.BLACK -> black; WidgetStyle.LIGHT -> light
+        private val night = when (theme) { WidgetStyle.APP -> app(true); WidgetStyle.DARK -> dark; WidgetStyle.BLACK -> black; WidgetStyle.LIGHT -> light
             else -> if (Build.VERSION.SDK_INT >= 31) Triple(res(android.R.color.system_neutral1_800, dark.first), res(android.R.color.system_neutral1_50, dark.second), res(android.R.color.system_accent1_200, dark.third)) else dark }
         val bg = day.first to night.first
         private val fixed = when (ink) { 1 -> Color.WHITE to 0xFFE2E4E8.toInt(); 2 -> Color.BLACK to 0xFF2A2D31.toInt(); else -> null }

@@ -72,6 +72,7 @@ fun Root(nav: Nav) {
                 when {
                     top == null -> when (nav.tab) { 0 -> PodcastsScreen(nav); 1 -> InboxScreen(nav); 2 -> QueueScreen(nav); else -> DownloadsScreen(nav) }
                     top == "add" -> AddScreen(nav)
+                    top == "themes" -> ThemesScreen(nav)
                     top == "search" -> SearchScreen(nav)
                     top == "settings" -> SettingsScreen(nav)
                     top.startsWith("feed/") -> FeedScreen(nav, top.substringAfter('/').toLong())

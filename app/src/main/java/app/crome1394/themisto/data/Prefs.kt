@@ -46,5 +46,8 @@ class Prefs(c: Context) {
     val inboxSort = P("inboxSort", Sort.NEWEST)
     val queueSort = P("queueSort", Sort.MANUAL)
     val feedSort = P("feedSort", Sort.NEWEST)
+    val theme = P("theme", "system")
+    val mode = P("mode", 0)
+    val black = P("black", false)
     val tab = P("tab", 0)
 }

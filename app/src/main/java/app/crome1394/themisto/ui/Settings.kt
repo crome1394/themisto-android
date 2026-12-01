@@ -34,6 +34,9 @@ fun SettingsScreen(nav: Nav) {
     Column {
         TopAppBar({ Text("Settings") }, navigationIcon = { BackButton(nav) })
         Column(Modifier.verticalScroll(rememberScrollState())) {
+            Section("Appearance") {
+                ListItem({ Text("Themes") }, Modifier.clickable { nav.go("themes") }, supportingContent = { Text("Colors, light and dark") }, colors = clear)
+            }
             Section("Podcasts grid") {
                 Choice("Columns", p.columns, listOf(2, 3, 4, 5).map { it to "$it" })
                 Choice("Order", p.gridByName, listOf(true to "By name", false to "My order"))

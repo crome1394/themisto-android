@@ -1,7 +1,6 @@
 package app.crome1394.themisto.ui
 
 import android.content.Intent
-import android.os.Build
 import android.text.format.DateUtils
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.*
@@ -44,18 +43,6 @@ import coil3.request.ImageRequest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
-@Composable
-fun ThemistoTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val c = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(c) else dynamicLightColorScheme(c)
-        dark -> darkColorScheme(primary = Color(0xFFFFC857), onPrimary = Color(0xFF3F2E00))
-        else -> lightColorScheme(primary = Color(0xFF12557D))
-    }
-    MaterialTheme(scheme, content = content)
-}
 
 /** Where the app is: one of the tabs, with screens stacked on top of it. */
 class Nav {
