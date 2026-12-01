@@ -144,6 +144,18 @@ fun Swipeable(right: Swipe?, left: Swipe?, content: @Composable () -> Unit) {
     }
 }
 
+/** A full screen that follows a downward drag and closes past a quarter of its height, or on a flick. */
+@Composable
+fun SwipeDown(close: () -> Unit, content: @Composable () -> Unit) {
+    val y = remember { Animatable(0f) }
+    var h by remember { mutableIntStateOf(1) }
+    val scope = rememberCoroutineScope()
+    val drag = rememberDraggableState { d -> scope.launch { y.snapTo((y.value + d).coerceIn(0f, h.toFloat())) } }
+    Box(Modifier.fillMaxSize().onSizeChanged { h = it.height.coerceAtLeast(1) }.draggable(drag, Orientation.Vertical, onDragStopped = { v ->
+        if (y.value > h * 0.25f || (v > 2500f && y.value > h * 0.06f)) { y.animateTo(h.toFloat()); close() } else y.animateTo(0f)
+    })) { Box(Modifier.offset { IntOffset(0, y.value.roundToInt()) }) { content() } }
+}
+
 @Composable
 fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, showHost: Boolean = false, drag: ((openMenu: () -> Unit) -> Modifier)? = null) {
     val scope = App.it.scope

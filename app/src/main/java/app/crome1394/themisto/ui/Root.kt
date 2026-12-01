@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -43,9 +44,11 @@ fun Root(nav: Nav) {
     LaunchedEffect(Unit) { Now.load(App.it) }
     BackHandler(nav.stack.isNotEmpty()) { nav.back() }
     CompositionLocalProvider(LocalSnack provides snack) {
-        val top = nav.stack.lastOrNull()
-        if (top == "player") { PlayerScreen(nav); return@CompositionLocalProvider }
+        val player = nav.stack.lastOrNull() == "player"
+        // The player lies over the screen it was opened from, which shows as it's swiped away.
+        val top = nav.stack.lastOrNull { it != "player" || !player }
         Scaffold(
+            modifier = if (player) Modifier.clearAndSetSemantics {} else Modifier,
             snackbarHost = { SnackbarHost(snack) },
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
@@ -68,6 +71,7 @@ fun Root(nav: Nav) {
                 }
             }
         }
+        if (player) SwipeDown({ nav.back() }) { PlayerScreen(nav) }
     }
 }
 
