@@ -290,7 +290,7 @@ class PlaybackService : MediaLibraryService() {
             val all = when {
                 parent == "root" -> listOf(folder("queue", "Queue", R.drawable.ic_queue), folder("inbox", "Inbox", R.drawable.ic_inbox), folder("feeds", "Podcasts", R.drawable.ic_grid), folder("downloads", "Downloads", R.drawable.ic_download))
                 parent == "queue" -> repo.queueRows().first().map(::playable)
-                parent == "inbox" -> repo.episodes.inbox().first().map(::playable)
+                parent == "inbox" -> repo.inboxRows().first().map(::playable)
                 parent == "downloads" -> repo.episodes.downloads().first().filter { it.e.dlState == Dl.DONE }.map(::playable)
                 parent == "feeds" -> repo.feeds.all(prefs.gridByName.value).map { f -> folder("feed:${f.id}", f.title, art = Art.uri(f.id, f.artVersion)) }
                 parent.startsWith("feed:") -> repo.episodes.forFeed(parent.substringAfter(':').toLong()).first().take(100).map(::playable)

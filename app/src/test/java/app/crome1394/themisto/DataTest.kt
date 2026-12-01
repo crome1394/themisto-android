@@ -70,23 +70,29 @@ class DataTest {
     @Test fun grouping() {
         val today = java.time.LocalDate.of(2026, 12, 1)
         assertEquals(listOf("Today", "Yesterday", "Last 7 days", "November 2026"), listOf(0L, 1, 6, 7).map { Group.bucket(today.minusDays(it), today) }.map { it.replace("novembre", "November") })
-        fun row(id: Long, feed: String) = Row(Episode(id = id, feedId = 1, guid = "$id", title = "", pubDate = id, mediaUrl = "", mime = "", video = false), feed, 0, true)
-        val l = listOf(row(1, "B"), row(2, "A"), row(3, "B"))
-        fun ids(g: Int, s: Int) = Group.order(l, g, s).map { it.e.id }
+        fun row(id: Long, feed: Long, pin: Boolean = false) = Row(Episode(id = id, feedId = feed, guid = "$id", title = "", pubDate = id, mediaUrl = "", mime = "", video = false), "F$feed", 0, true, pinInbox = pin)
+        val l = listOf(row(1, 2), row(2, 1), row(3, 2))
+        fun ids(g: Int, s: Int, rows: List<Row> = l) = Group.order(rows, g, s, Row::pinInbox).map { it.e.id }
         assertEquals(listOf(1L, 3L, 2L), ids(Group.FEED, Sort.MANUAL))
         assertEquals(listOf(1L, 2L, 3L), ids(Group.NONE, Sort.MANUAL))
         assertEquals("newest, then its podcast's older ones", listOf(3L, 1L, 2L), ids(Group.FEED, Sort.NEWEST))
         assertEquals(listOf(1L, 3L, 2L), ids(Group.FEED, Sort.OLDEST))
         assertEquals(listOf(3L, 2L, 1L), ids(Group.NONE, Sort.NEWEST))
+        val p = listOf(row(1, 2), row(2, 1, pin = true), row(3, 2))
+        assertEquals("pinned first, then the sort", listOf(2L, 3L, 1L), ids(Group.NONE, Sort.NEWEST, p))
+        assertEquals(listOf(2L, 1L, 3L), ids(Group.FEED, Sort.OLDEST, p))
+        assertEquals(listOf("Pinned", "Everything else"), Group.sections(Group.order(p, Group.NONE, Sort.NEWEST, Row::pinInbox), Group.NONE, Row::pinInbox).map { it.name })
+        assertEquals("no pins, no heading", listOf(""), Group.sections(l, Group.NONE, Row::pinInbox).map { it.name })
     }
 
     @Test fun dateGroupsFollowTheSort() {
         val today = java.time.LocalDate.now()
-        fun row(ago: Long) = Row(Episode(id = ago + 1, feedId = 1, guid = "$ago", title = "", pubDate = today.minusDays(ago).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), mediaUrl = "", mime = "", video = false), "A", 0, true)
+        fun row(ago: Long, pin: Boolean = false) = Row(Episode(id = ago + 1, feedId = 1, guid = "$ago", title = "", pubDate = today.minusDays(ago).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), mediaUrl = "", mime = "", video = false), "A", 0, true, pinInbox = pin)
+        fun names(s: Int, l: List<Row>) = Group.sections(Group.order(l, Group.DATE, s, Row::pinInbox, today), Group.DATE, Row::pinInbox, today).map { it.name }
         val l = listOf(row(1), row(0), row(3))
-        fun names(s: Int) = Group.of(l, Group.DATE, s, today).map { it.first }
-        assertEquals(listOf("Today", "Yesterday", "Last 7 days"), names(Sort.NEWEST))
-        assertEquals(listOf("Last 7 days", "Yesterday", "Today"), names(Sort.OLDEST))
-        assertEquals(listOf("Today", "Yesterday", "Last 7 days"), names(Sort.MANUAL))
+        assertEquals(listOf("Today", "Yesterday", "Last 7 days"), names(Sort.NEWEST, l))
+        assertEquals(listOf("Last 7 days", "Yesterday", "Today"), names(Sort.OLDEST, l))
+        assertEquals(listOf("Today", "Yesterday", "Last 7 days"), names(Sort.MANUAL, l))
+        assertEquals(listOf("Pinned", "Today", "Yesterday"), names(Sort.MANUAL, listOf(row(1), row(0), row(3, pin = true))))
     }
 }

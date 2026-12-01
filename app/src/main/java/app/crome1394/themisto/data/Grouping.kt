@@ -9,10 +9,14 @@ object Group {
     const val NONE = 0; const val FEED = 1; const val DATE = 2
     val NAMES = listOf("No groups", "By podcast", "By date")
 
-    fun key(r: Row, mode: Int, today: LocalDate): String = when (mode) {
-        FEED -> r.feedTitle
-        DATE -> bucket(Instant.ofEpochMilli(r.e.pubDate).atZone(ZoneId.systemDefault()).toLocalDate(), today)
-        else -> ""
+    /** A run of episodes under one heading. [key] tells sections apart; names may repeat. */
+    class Section(val key: String, val name: String, val pinned: Boolean, val rows: List<Row>)
+
+    private fun key(r: Row, mode: Int, today: LocalDate, pinned: Boolean): String = when {
+        mode == FEED -> "feed:${r.e.feedId}"
+        pinned -> "pin"
+        mode == DATE -> "date:" + bucket(Instant.ofEpochMilli(r.e.pubDate).atZone(ZoneId.systemDefault()).toLocalDate(), today)
+        else -> "rest"
     }
 
     fun bucket(d: LocalDate, today: LocalDate): String = when {
@@ -22,20 +26,26 @@ object Group {
         else -> d.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
     }
 
-    /**
-     * Groups in shown order. By date they follow the sort; by podcast the first comes from the first
-     * episode. With [Sort.MANUAL] episodes keep the order they came in.
-     */
-    fun of(rows: List<Row>, mode: Int, sort: Int, today: LocalDate = LocalDate.now()): List<Pair<String, List<Row>>> {
-        if (rows.isEmpty()) return emptyList()
-        val l = Sort.of(rows, sort)
-        if (mode == NONE) return listOf("" to l)
-        val g = l.groupBy { key(it, mode, today) }.toList()
-        // Sorted rows already bring date groups in order; hand-ordered ones need it done here.
-        return if (mode == DATE && sort == Sort.MANUAL) g.sortedByDescending { it.second.maxOf { r -> r.e.pubDate } } else g
+    /** Splits rows that are already in shown order. */
+    fun sections(rows: List<Row>, mode: Int, pin: (Row) -> Boolean, today: LocalDate = LocalDate.now()): List<Section> {
+        val pins = rows.any(pin)
+        return rows.groupBy { key(it, mode, today, pin(it)) }.map { (k, l) ->
+            val pinned = pin(l.first())
+            Section(k, when { mode == FEED -> l.first().feedTitle; pinned -> "Pinned"; mode == DATE -> k.removePrefix("date:"); else -> if (pins) "Everything else" else "" }, pinned, l)
+        }
     }
 
-    fun order(rows: List<Row>, mode: Int, sort: Int): List<Row> = of(rows, mode, sort).flatMap { it.second }
+    /**
+     * The shown order: pinned podcasts first, then by group. Date groups follow the sort; podcast
+     * groups follow their first episode. With [Sort.MANUAL] episodes keep the order they came in.
+     */
+    fun order(rows: List<Row>, mode: Int, sort: Int, pin: (Row) -> Boolean, today: LocalDate = LocalDate.now()): List<Row> {
+        val (top, rest) = Sort.of(rows, sort).partition(pin)
+        val g = sections(top + rest, mode, pin, today)
+        // Sorted rows already bring date groups in order; hand-ordered ones need it done here.
+        val sorted = if (mode == DATE && sort == Sort.MANUAL) g.sortedWith(compareByDescending<Section> { it.pinned }.thenByDescending { it.rows.maxOf { r -> r.e.pubDate } }) else g
+        return sorted.flatMap { it.rows }
+    }
 }
 
 object Sort {

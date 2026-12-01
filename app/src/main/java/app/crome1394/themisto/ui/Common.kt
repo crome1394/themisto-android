@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -242,8 +243,11 @@ fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, showHost: Boolean = f
                 @Composable fun item(t: String, f: suspend () -> Unit) = DropdownMenuItem({ Text(t) }, { menu = false; scope.launch { f() } })
                 if (r.e.dlState != Dl.DONE) item("Stream") { App.it.link.play(r.e.id) }
                 if (!r.queued) item("Add to queue") { repo.enqueue(r.e.id) }
-                if (App.it.prefs.queueGroup.value == Group.NONE && App.it.prefs.queueSort.value == Sort.MANUAL) item("Play next") { repo.enqueue(r.e.id, next = true) }
+                val plain by produceState(false) { value = repo.queueIsPlain() }
+                if (plain) item("Play next") { repo.enqueue(r.e.id, next = true) }
                 if (r.queued) item("Remove from queue") { repo.dequeue(r.e.id) }
+                if (r.e.inbox) item(if (r.pinInbox) "Unpin podcast in inbox" else "Pin podcast in inbox") { repo.feeds.pinInbox(r.e.feedId, !r.pinInbox) }
+                if (r.queued) item(if (r.pinQueue) "Unpin podcast in queue" else "Pin podcast in queue") { repo.feeds.pinQueue(r.e.feedId, !r.pinQueue) }
                 if (r.e.inbox) item("Remove from inbox") { repo.episodes.setInbox(r.e.id, false) } else item("Put in inbox") { repo.episodes.setInbox(r.e.id, true) }
                 item(if (r.e.played) "Mark unplayed" else "Mark played") { repo.markPlayed(r.e.id, !r.e.played) }
                 when (r.e.dlState) {
@@ -324,8 +328,14 @@ fun ArrangeButton(group: Prefs.P<Int>?, sort: Prefs.P<Int>, sorts: List<Int>) {
     }
 }
 
+/** A section's heading. Over a podcast's episodes, the pin keeps that podcast at the top. */
 @Composable
-fun GroupHead(title: String, count: Int) = Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {
-    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text("$count", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun GroupHead(s: Group.Section, mode: Int, pin: (Long, Boolean) -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 20.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (s.pinned && mode != Group.FEED) Icon(Icons.Default.PushPin, null, Modifier.padding(end = 6.dp).size(16.dp), tint = MaterialTheme.colorScheme.primary)
+    Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text("${s.rows.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (mode == Group.FEED) IconButton({ pin(s.rows.first().e.feedId, !s.pinned) }, Modifier.size(40.dp)) {
+        Icon(if (s.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, (if (s.pinned) "Unpin " else "Pin ") + s.name, Modifier.size(18.dp),
+            tint = if (s.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

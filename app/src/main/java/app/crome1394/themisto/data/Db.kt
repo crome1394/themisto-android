@@ -40,6 +40,8 @@ data class Feed(
     val speed: Float = 0f,
     val introSec: Int = 0,
     val outroSec: Int = 0,
+    @ColumnInfo(defaultValue = "0") val pinInbox: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val pinQueue: Boolean = false,
     val autoMode: Int = Auto.OFF,
     val autoInclude: String = "",
     val autoExclude: String = "",
@@ -87,6 +89,8 @@ data class Row(
     val feedTitle: String,
     val artVersion: Long,
     val queued: Boolean,
+    val pinInbox: Boolean = false,
+    val pinQueue: Boolean = false,
 )
 
 /** The part of [Feed] its settings screen owns, so saving it never undoes a refresh. */
@@ -99,7 +103,7 @@ data class Sample(val title: String, val author: String, val html: String)
 
 data class FeedTile(@Embedded val f: Feed, val fresh: Int)
 
-private const val ROW = """SELECT e.*, f.title AS feedTitle, f.artVersion AS artVersion, (q.episodeId IS NOT NULL) AS queued
+private const val ROW = """SELECT e.*, f.title AS feedTitle, f.artVersion AS artVersion, (q.episodeId IS NOT NULL) AS queued, f.pinInbox AS pinInbox, f.pinQueue AS pinQueue
     FROM Episode e JOIN Feed f ON f.id = e.feedId LEFT JOIN QueueItem q ON q.episodeId = e.id """
 
 @Dao
@@ -115,6 +119,8 @@ interface FeedDao {
     @Transaction
     suspend fun reorder(ids: List<Long>) = ids.forEachIndexed { i, id -> sort(id, i + 1) }
     @Update(entity = Feed::class) suspend fun settings(s: FeedSettings)
+    @Query("UPDATE Feed SET pinInbox=:on WHERE id=:id") suspend fun pinInbox(id: Long, on: Boolean)
+    @Query("UPDATE Feed SET pinQueue=:on WHERE id=:id") suspend fun pinQueue(id: Long, on: Boolean)
     @Query("UPDATE Feed SET title=:title WHERE id=:id") suspend fun title(id: Long, title: String)
     @Query("UPDATE Feed SET url=:url, etag='', lastModified='' WHERE id=:id") suspend fun url(id: Long, url: String)
     @Query("UPDATE Feed SET speed=:speed WHERE id=:id") suspend fun speed(id: Long, speed: Float)
@@ -193,7 +199,7 @@ interface QueueDao {
     suspend fun edit(change: (List<Long>) -> List<Long>) = replace(change(ids()))
 }
 
-@Database(entities = [Feed::class, Episode::class, Notes::class, QueueItem::class], version = 1)
+@Database(entities = [Feed::class, Episode::class, Notes::class, QueueItem::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
 abstract class Db : RoomDatabase() {
     abstract fun feeds(): FeedDao
     abstract fun episodes(): EpisodeDao

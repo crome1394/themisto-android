@@ -247,7 +247,12 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     }
 
     /** The queue in the order it's shown, which is also the order it plays. */
-    fun queueRows(): Flow<List<Row>> = combine(episodes.queue(), prefs.queueGroup.flow, prefs.queueSort.flow) { rows, g, s -> Group.order(rows, g, s) }
+    fun queueRows(): Flow<List<Row>> = combine(episodes.queue(), prefs.queueGroup.flow, prefs.queueSort.flow) { rows, g, s -> Group.order(rows, g, s, Row::pinQueue) }
+
+    fun inboxRows(): Flow<List<Row>> = combine(episodes.inbox(), prefs.inboxGroup.flow, prefs.inboxSort.flow) { rows, g, s -> Group.order(rows, g, s, Row::pinInbox) }
+
+    /** True when the queue is exactly the stored order, so "play next" can keep its promise. */
+    suspend fun queueIsPlain() = prefs.queueGroup.value == Group.NONE && prefs.queueSort.value == Sort.MANUAL && episodes.queue().first().none { it.pinQueue }
 
     suspend fun dequeue(id: Long) = queue.edit { it - id }
 

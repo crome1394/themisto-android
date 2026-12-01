@@ -55,6 +55,11 @@ fun FeedSettingsScreen(nav: Nav, id: Long) {
                 Flip("Notify", f.notify) { set(s.copy(notify = it)) }
                 Pick("Put them in", f.dest, listOf(Dest.INBOX to "Inbox", Dest.QUEUE to "Queue", Dest.NOWHERE to "Neither")) { set(s.copy(dest = it)) }
             }
+            Section("Keep at the top") {
+                Flip("Pin in the inbox", f.pinInbox) { scope.launch { App.it.repo.feeds.pinInbox(id, it) } }
+                Flip("Pin in the queue", f.pinQueue) { scope.launch { App.it.repo.feeds.pinQueue(id, it) } }
+                if (f.pinQueue) Text("Pinned episodes play first.", Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp), style = MaterialTheme.typography.bodySmall)
+            }
             Section("Downloads") {
                 Item("Automatic downloads", autoText(f).removePrefix("Auto-download: ").replaceFirstChar { it.uppercase() }) { nav.go("auto/$id") }
                 Pick("Keep at most", f.keep, listOf(0 to "All", 1 to "1", 2 to "2", 3 to "3", 5 to "5", 10 to "10", 20 to "20")) { set(s.copy(keep = it)); scope.launch { App.it.repo.trim(id) } }

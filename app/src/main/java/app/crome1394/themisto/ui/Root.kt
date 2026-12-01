@@ -162,12 +162,11 @@ fun BackButton(nav: Nav) = IconButton({ nav.back() }) { Icon(Icons.AutoMirrored.
 
 @Composable
 private fun InboxScreen(nav: Nav) {
-    val rows by remember { App.it.repo.episodes.inbox() }.collectAsStateWithLifecycle(null)
+    val rows by remember { App.it.repo.inboxRows() }.collectAsStateWithLifecycle(null)
     var ask by remember { mutableStateOf(false) }
     val sel = rememberSelection()
     val mode by App.it.prefs.inboxGroup.flow.collectAsState()
-    val sort by App.it.prefs.inboxSort.flow.collectAsState()
-    val groups = remember(rows, mode, sort) { Group.of(rows.orEmpty(), mode, sort) }
+    val groups = remember(rows, mode) { Group.sections(rows.orEmpty(), mode, Row::pinInbox) }
     Column {
         if (sel.ids.isNotEmpty()) SelectionBar(sel, rows.orEmpty()) else TabHeader(nav, "Inbox", rows?.size?.takeIf { it > 0 }?.let { "$it new" }) {
             ArrangeButton(App.it.prefs.inboxGroup, App.it.prefs.inboxSort, listOf(Sort.NEWEST, Sort.OLDEST))
@@ -177,9 +176,9 @@ private fun InboxScreen(nav: Nav) {
             val l = rows
             if (l != null && l.isEmpty()) Empty(Icons.Default.Inbox, "Inbox is empty", "New episodes land here until you play, queue or download them. Pull down to check your feeds.")
             else LazyColumn(Modifier.fillMaxSize()) {
-                for ((name, group) in groups) {
-                    if (mode != Group.NONE) item("head:$name") { GroupHead(name, group.size) }
-                    items(group, key = { it.e.id }) { r ->
+                for (g in groups) {
+                    if (g.name.isNotEmpty()) item("head:${g.key}") { GroupHead(g, mode) { id, on -> App.it.scope.launch { App.it.repo.feeds.pinInbox(id, on) } } }
+                    items(g.rows, key = { it.e.id }) { r ->
                     val right = swipeFor(App.it.prefs.inboxRight, r); val left = swipeFor(App.it.prefs.inboxLeft, r)
                     Box(Modifier.animateItem()) { Swipeable(right, left) { EpisodeRow(r, nav, sel = sel) } }
                     }
@@ -228,8 +227,8 @@ private fun QueueScreen(nav: Nav) {
     val state = rememberLazyListState()
     val mode by App.it.prefs.queueGroup.flow.collectAsState()
     // The rows already come arranged; while one is held, its place in the list is what counts.
-    val groups = list.groupBy { Group.key(it, mode, java.time.LocalDate.now()) }.toList()
-    val groupOf = { r: Row -> Group.key(r, mode, java.time.LocalDate.now()) }
+    val groups = Group.sections(list, mode, Row::pinQueue)
+    val groupOf = { r: Row -> Group.sections(listOf(r), mode, Row::pinQueue).first().key }
     val haptic = LocalHapticFeedback.current
     val snack = LocalSnack.current
     val scope = rememberCoroutineScope()
@@ -238,9 +237,9 @@ private fun QueueScreen(nav: Nav) {
         TabHeader(nav, "Queue", if (list.isNotEmpty()) "${list.size} episodes, ${length(left)} left" else null) { ArrangeButton(App.it.prefs.queueGroup, App.it.prefs.queueSort, listOf(Sort.MANUAL, Sort.NEWEST, Sort.OLDEST)) }
         if (rows?.isEmpty() == true) Empty(Icons.AutoMirrored.Filled.QueueMusic, "Queue is empty", "Swipe an inbox episode to the right to add it here. Hold an episode and drag to change the order.")
         else LazyColumn(Modifier.fillMaxSize(), state) {
-            for ((name, group) in groups) {
-                if (mode != Group.NONE) item("head:$name") { GroupHead(name, group.size) }
-                items(group, key = { it.e.id }) { r ->
+            for (g in groups) {
+                if (g.name.isNotEmpty()) item("head:${g.key}") { GroupHead(g, mode) { id, on -> App.it.scope.launch { App.it.repo.feeds.pinQueue(id, on) } } }
+                items(g.rows, key = { it.e.id }) { r ->
                 val id = r.e.id
                 val mine = held == id
                 Box(Modifier.zIndex(if (mine) 1f else 0f).graphicsLayer { translationY = if (mine) dy else 0f; shadowElevation = if (mine) 12f else 0f }
