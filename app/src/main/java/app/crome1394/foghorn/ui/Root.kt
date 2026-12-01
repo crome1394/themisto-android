@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.crome1394.foghorn.App
+import app.crome1394.foghorn.data.Group
 import app.crome1394.foghorn.data.Row
 import app.crome1394.foghorn.play.Now
 import kotlinx.coroutines.delay
@@ -112,17 +113,23 @@ fun BackButton(nav: Nav) = IconButton({ nav.back() }) { Icon(Icons.AutoMirrored.
 private fun InboxScreen(nav: Nav) {
     val rows by remember { App.it.repo.episodes.inbox() }.collectAsStateWithLifecycle(null)
     var ask by remember { mutableStateOf(false) }
+    val mode by App.it.prefs.inboxGroup.flow.collectAsState()
+    val groups = remember(rows, mode) { Group.of(rows.orEmpty(), mode) }
     Column {
         TopAppBar({ Text("Inbox") }, actions = {
+            GroupButton(App.it.prefs.inboxGroup)
             if (!rows.isNullOrEmpty()) IconButton({ ask = true }) { Icon(Icons.Default.DoneAll, "Clear inbox") }
         })
         Refreshable {
             val l = rows
             if (l != null && l.isEmpty()) Empty(Icons.Default.Inbox, "Inbox is empty", "New episodes land here until you play, queue or download them. Pull down to check your feeds.")
             else LazyColumn(Modifier.fillMaxSize()) {
-                items(l.orEmpty(), key = { it.e.id }) { r ->
+                for ((name, group) in groups) {
+                    if (mode != Group.NONE) item("head:$name") { GroupHead(name, group.size) }
+                    items(group, key = { it.e.id }) { r ->
                     val (right, left) = inboxSwipes(r)
                     Box(Modifier.animateItem()) { Swipeable(right, left) { EpisodeRow(r, nav) } }
+                    }
                 }
             }
         }
@@ -158,12 +165,15 @@ private fun DownloadsScreen(nav: Nav) {
 
 @Composable
 private fun QueueScreen(nav: Nav) {
-    val rows by remember { App.it.repo.episodes.queue() }.collectAsStateWithLifecycle(null)
+    val rows by remember { App.it.repo.queueRows() }.collectAsStateWithLifecycle(null)
     val list = remember { mutableStateListOf<Row>() }
     var held by remember { mutableStateOf<Long?>(null) }
     var dy by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(rows, held) { if (held == null) rows?.let { list.clear(); list.addAll(it) } }
     val state = rememberLazyListState()
+    val mode by App.it.prefs.queueGroup.flow.collectAsState()
+    val groups = Group.of(list, mode)
+    val groupOf = { r: Row -> Group.key(r, mode, java.time.LocalDate.now()) }
     val haptic = LocalHapticFeedback.current
     val snack = LocalSnack.current
     val scope = rememberCoroutineScope()
@@ -171,10 +181,12 @@ private fun QueueScreen(nav: Nav) {
         val left = list.sumOf { (it.e.durationMs - it.e.positionMs).coerceAtLeast(0) }
         TopAppBar({
             Column { Text("Queue"); if (list.isNotEmpty()) Text("${list.size} episodes, ${length(left)} left", style = MaterialTheme.typography.bodySmall) }
-        })
+        }, actions = { GroupButton(App.it.prefs.queueGroup) })
         if (rows?.isEmpty() == true) Empty(Icons.AutoMirrored.Filled.QueueMusic, "Queue is empty", "Swipe an inbox episode to the right to add it here.")
         else LazyColumn(Modifier.fillMaxSize(), state) {
-            items(list, key = { it.e.id }) { r ->
+            for ((name, group) in groups) {
+                if (mode != Group.NONE) item("head:$name") { GroupHead(name, group.size) }
+                items(group, key = { it.e.id }) { r ->
                 val id = r.e.id
                 val mine = held == id
                 Box(Modifier.zIndex(if (mine) 1f else 0f).graphicsLayer { translationY = if (mine) dy else 0f; shadowElevation = if (mine) 12f else 0f }
@@ -201,7 +213,7 @@ private fun QueueScreen(nav: Nav) {
                                     val mid = me.offset + dy + me.size / 2
                                     val over = vis.firstOrNull { it.key != id && mid > it.offset && mid < it.offset + it.size } ?: return@detectDragGesturesAfterLongPress
                                     val from = list.indexOfFirst { it.e.id == id }; val to = list.indexOfFirst { it.e.id == over.key }
-                                    if (from >= 0 && to >= 0 && ((to > from) == (over.offset > me.offset))) {
+                                    if (from >= 0 && to >= 0 && groupOf(list[from]) == groupOf(list[to]) && ((to > from) == (over.offset > me.offset))) {
                                         list.add(to, list.removeAt(from))
                                         dy += if (to > from) -over.size.toFloat() else over.size.toFloat()
                                     }
@@ -209,6 +221,7 @@ private fun QueueScreen(nav: Nav) {
                             }.padding(10.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         })
                     }
+                }
                 }
             }
         }

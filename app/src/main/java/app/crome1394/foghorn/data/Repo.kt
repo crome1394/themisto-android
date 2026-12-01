@@ -7,7 +7,11 @@ import android.util.Xml
 import androidx.room.withTransaction
 import app.crome1394.foghorn.work.Work
 import kotlinx.coroutines.*
+import app.crome1394.foghorn.play.Now
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import okhttp3.Credentials
@@ -186,15 +190,21 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
 
     suspend fun enqueue(id: Long, next: Boolean = false) = db.withTransaction {
         val ids = queue.ids()
-        queue.replace(if (next) ids.take(1).filter { it != id } + id + ids.drop(1).filter { it != id } else if (id in ids) ids else ids + id)
+        val rest = ids - id
+        // After the episode that's playing, or at the front when it isn't in the queue.
+        val at = rest.indexOf(Now.state.value.id) + 1
+        queue.replace(if (next) rest.take(at) + id + rest.drop(at) else if (id in ids) ids else ids + id)
         episodes.setInbox(id, false)
     }
+
+    /** The queue in the order it's shown, which is also the order it plays. */
+    fun queueRows(): Flow<List<Row>> = combine(episodes.queue(), prefs.queueGroup.flow) { rows, g -> Group.order(rows, g) }
 
     suspend fun dequeue(id: Long) = queue.edit { it - id }
 
     /** The episode after [id] in the queue, or the first other one. */
     suspend fun nextAfter(id: Long?): Long? {
-        val ids = queue.ids()
+        val ids = queueRows().first().map { it.e.id }
         val i = ids.indexOf(id)
         return ids.getOrNull(i + 1) ?: ids.firstOrNull { it != id }
     }

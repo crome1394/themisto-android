@@ -247,7 +247,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPlaybackResumption(s: MediaSession, c: MediaSession.ControllerInfo, isForPlayback: Boolean): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future { single(resumeId()) }
 
-        private suspend fun resumeId() = repo.episodes.lastPlayed()?.e?.id ?: repo.queue.ids().firstOrNull()
+        private suspend fun resumeId() = repo.episodes.lastPlayed()?.e?.id ?: repo.queueRows().first().firstOrNull()?.e?.id
 
         override fun onGetLibraryRoot(s: MediaLibrarySession, c: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
             Futures.immediateFuture(LibraryResult.ofItem(folder("root", "Foghorn"), params))
@@ -255,7 +255,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onGetChildren(s: MediaLibrarySession, c: MediaSession.ControllerInfo, parent: String, page: Int, size: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
             val all = when {
                 parent == "root" -> listOf(folder("queue", "Queue", R.drawable.ic_queue), folder("inbox", "Inbox", R.drawable.ic_inbox), folder("feeds", "Podcasts", R.drawable.ic_grid), folder("downloads", "Downloads", R.drawable.ic_download))
-                parent == "queue" -> repo.episodes.queue().first().map(::playable)
+                parent == "queue" -> repo.queueRows().first().map(::playable)
                 parent == "inbox" -> repo.episodes.inbox().first().map(::playable)
                 parent == "downloads" -> repo.episodes.downloads().first().filter { it.e.dlState == Dl.DONE }.map(::playable)
                 parent == "feeds" -> repo.feeds.all().map { f -> folder("feed:${f.id}", f.title, art = Art.uri(f.id, f.artVersion)) }

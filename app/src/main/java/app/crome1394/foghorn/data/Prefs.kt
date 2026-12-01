@@ -39,5 +39,7 @@ class Prefs(c: Context) {
     val skipBack = P("skipBack", 10)
     val skipForward = P("skipForward", 30)
     val speed = P("speed", 1f)
+    val inboxGroup = P("inboxGroup", Group.NONE)
+    val queueGroup = P("queueGroup", Group.NONE)
     val tab = P("tab", 0)
 }

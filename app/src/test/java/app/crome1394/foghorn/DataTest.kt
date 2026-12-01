@@ -66,4 +66,13 @@ class DataTest {
         val out = Opml.write(listOf(Feed(url = "https://a/?x=1&y=2", title = "A \"B\" <C>")))
         assertEquals(listOf("https://a/?x=1&y=2"), Opml.read(x(out)))
     }
+
+    @Test fun grouping() {
+        val today = java.time.LocalDate.of(2026, 12, 1)
+        assertEquals(listOf("Today", "Yesterday", "Last 7 days", "November 2026"), listOf(0L, 1, 6, 7).map { Group.bucket(today.minusDays(it), today) }.map { it.replace("novembre", "November") })
+        fun row(id: Long, feed: String) = Row(Episode(id = id, feedId = 1, guid = "$id", title = "", pubDate = id, mediaUrl = "", mime = "", video = false), feed, 0, true)
+        val l = listOf(row(1, "B"), row(2, "A"), row(3, "B"))
+        assertEquals(listOf(1L, 3L, 2L), Group.order(l, Group.FEED).map { it.e.id })
+        assertEquals(listOf(1L, 2L, 3L), Group.order(l, Group.NONE).map { it.e.id })
+    }
 }

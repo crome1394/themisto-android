@@ -95,7 +95,7 @@ class PlayerWidget : AppWidgetProvider() {
         suspend fun data(c: Context): WidgetData = withContext(Dispatchers.IO) {
             val repo = App.it.repo
             val s = Now.load(c)
-            val queue = repo.episodes.queue().first()
+            val queue = repo.queueRows().first()
             val row = s.id.takeIf { it > 0 }?.let { repo.episodes.row(it) } ?: repo.episodes.lastPlayed() ?: queue.firstOrNull()
             val live = row?.e?.id == s.id
             WidgetData(row, live && s.playing, if (live) s.pos else row?.e?.positionMs ?: 0, if (live && s.dur > 0) s.dur else row?.e?.durationMs ?: 0,
