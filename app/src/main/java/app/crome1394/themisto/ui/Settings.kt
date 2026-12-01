@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.crome1394.themisto.App
+import app.crome1394.themisto.data.Collapse
 import app.crome1394.themisto.BuildConfig
 import app.crome1394.themisto.work.Work
 import kotlinx.coroutines.launch
@@ -54,6 +55,7 @@ fun SettingsScreen(nav: Nav) {
             }
             Section("Playback") {
                 Toggle("Continue with the next in queue", p.playNext)
+                Choice("Collapse button on the player", p.collapse, listOf(Collapse.RIGHT to "Bottom right", Collapse.LEFT to "Bottom left", Collapse.VIDEO to "On the video", Collapse.OFF to "Off"))
                 Choice("Skip back", p.skipBack, listOf(5, 10, 15, 30).map { it to "$it seconds" })
                 Choice("Skip forward", p.skipForward, listOf(10, 15, 30, 45, 60).map { it to "$it seconds" })
             }

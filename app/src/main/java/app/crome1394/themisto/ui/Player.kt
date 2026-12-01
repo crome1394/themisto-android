@@ -47,6 +47,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.session.MediaController
 import androidx.media3.ui.compose.PlayerSurface
 import app.crome1394.themisto.App
+import app.crome1394.themisto.data.Collapse
 import app.crome1394.themisto.data.Dl
 import app.crome1394.themisto.play.Now
 import app.crome1394.themisto.play.PlaybackService
@@ -101,6 +102,7 @@ fun PlayerScreen(nav: Nav) {
         return
     }
 
+    val spot by App.it.prefs.collapse.flow.collectAsState()
     Scaffold(topBar = {
         TopAppBar({}, navigationIcon = { IconButton({ nav.back() }) { Icon(Icons.Default.KeyboardArrowDown, "Close player") } }, actions = {
             SleepButton()
@@ -108,7 +110,7 @@ fun PlayerScreen(nav: Nav) {
         })
     }) { pad ->
         val art: @Composable (Modifier) -> Unit = { mod ->
-            if (r.e.video && live) Video(m!!, mod, collapse = { nav.back() }, onDouble = { screen.enter(it) }) else FeedArt(r.e.feedId, r.artVersion, mod.aspectRatio(1f), 20)
+            if (r.e.video && live) Video(m!!, mod, collapse = { nav.back() }.takeIf { spot == Collapse.VIDEO }, onDouble = { screen.enter(it) }) else FeedArt(r.e.feedId, r.artVersion, mod.aspectRatio(1f), 20)
         }
         val controls: @Composable () -> Unit = {
             Text(r.e.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -116,7 +118,10 @@ fun PlayerScreen(nav: Nav) {
             SeekBar(pos, dur.coerceAtLeast(r.e.durationMs)) { pos = it; m?.seekTo(it) }
             Transport(m, now.playing, r.e.id, 64)
             SpeedRow(m)
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+            Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                val ink = LocalContentColor.current
+                if (spot == Collapse.RIGHT || spot == Collapse.LEFT)
+                    TinyCollapse("Collapse player", ink, ink.copy(alpha = 0.12f), Modifier.align(if (spot == Collapse.RIGHT) Alignment.CenterEnd else Alignment.CenterStart)) { nav.back() }
                 TextButton({ m?.sendCustomCommand(PlaybackService.NEXT, android.os.Bundle.EMPTY) }) { Icon(Icons.Default.SkipNext, null); Spacer(Modifier.width(6.dp)); Text("Next in queue") }
             }
         }
@@ -271,7 +276,7 @@ private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? =
         Box(Modifier.aspectRatio(ratio)) {
         PlayerSurface(m, Modifier.fillMaxSize().background(Color.Black).semantics { contentDescription = "Video" }
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { double(ratio >= 1f) }, onTap = { tap?.invoke() }) })
-        if (collapse != null) TinyCollapse("Collapse video", Color.White, Color(0x88000000), Modifier.align(Alignment.TopEnd), collapse)
+        if (collapse != null) TinyCollapse("Collapse video", Color.White, Color(0x88000000), Modifier.align(Alignment.BottomEnd), collapse)
         }
     }
 }
@@ -298,6 +303,8 @@ private fun FullVideo(m: MediaController, pos: Long, dur: Long, playing: Boolean
             CompositionLocalProvider(LocalContentColor provides Color.White) {
                 IconButton({ nav.back() }, Modifier.align(Alignment.TopStart).padding(16.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Close player") }
                 Box(Modifier.width(360.dp)) { Transport(m, playing, id, 64, Color.White) }
+                val spot by App.it.prefs.collapse.flow.collectAsState()
+                if (spot != Collapse.OFF) TinyCollapse("Collapse player", Color.White, Color(0x55FFFFFF), Modifier.align(if (spot == Collapse.LEFT) Alignment.BottomStart else Alignment.BottomEnd).padding(4.dp)) { nav.back() }
                 Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 48.dp, vertical = 16.dp)) { SeekBar(pos, dur) { m.seekTo(it) } }
             }
         }

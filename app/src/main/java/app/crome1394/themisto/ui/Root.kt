@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.crome1394.themisto.App
+import app.crome1394.themisto.data.Collapse
 import app.crome1394.themisto.data.Group
 import app.crome1394.themisto.data.Row
 import app.crome1394.themisto.data.Sort
@@ -131,7 +132,8 @@ private fun MiniPlayer(nav: Nav) {
                     Text(r.e.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(r.feedTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 }
-                if (open) TinyCollapse("Hide controls", LocalContentColor.current, LocalContentColor.current.copy(alpha = 0.12f)) { open = false }
+                val spot by App.it.prefs.collapse.flow.collectAsState()
+                if (open && spot != Collapse.OFF) TinyCollapse("Hide controls", LocalContentColor.current, LocalContentColor.current.copy(alpha = 0.12f)) { open = false }
                 IconButton({ App.it.link.toggle(r.e.id) }) { Icon(if (now.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (now.playing) "Pause" else "Play") }
             }
             AnimatedVisibility(open) { MiniControls(now) }
