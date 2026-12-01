@@ -72,6 +72,12 @@ class PlayerLink(private val c: Context) {
         prepare(); play()
     }
 
+    /** "Play something about…" by voice; an empty query carries on with the last episode. */
+    fun playSearch(q: String) = controller.value?.run {
+        setMediaItem(MediaItem.Builder().setRequestMetadata(MediaItem.RequestMetadata.Builder().setSearchQuery(q).build()).build())
+        prepare(); play()
+    }
+
     fun toggle(id: Long) {
         val m = controller.value ?: return
         if (m.currentMediaItem?.mediaId == "ep:$id" && m.playWhenReady && m.playbackState != Player.STATE_IDLE) m.pause() else play(id)

@@ -53,6 +53,11 @@ android {
     }
 }
 
+android.lint {
+    // Opted in for the whole module, in compilerOptions below.
+    disable += "UnsafeOptInUsageError"
+}
+
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }

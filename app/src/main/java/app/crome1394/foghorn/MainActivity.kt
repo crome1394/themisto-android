@@ -1,10 +1,12 @@
 package app.crome1394.foghorn
 
 import android.Manifest
+import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -44,6 +46,9 @@ class MainActivity : ComponentActivity() {
             nav.stack.clear()
             val t = Nav.TABS.indexOf(r)
             if (t >= 0) nav.tab = t else nav.stack.add(r)
+        }
+        if (i.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) lifecycleScope.launch {
+            runCatching { App.it.link.open(); App.it.link.playSearch(i.getStringExtra(SearchManager.QUERY).orEmpty()) }
         }
         val url = when (i.action) {
             Intent.ACTION_VIEW -> i.dataString
