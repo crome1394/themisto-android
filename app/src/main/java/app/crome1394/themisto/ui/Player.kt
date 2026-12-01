@@ -45,6 +45,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+class Clock(val pos: MutableLongState, val dur: MutableLongState)
+
+/** The playing position. It only ticks while something showing it is in front. */
+@Composable
+fun rememberClock(m: MediaController?, now: Now.State): Clock {
+    val k = remember(now.id) { Clock(mutableLongStateOf(now.pos), mutableLongStateOf(now.dur)) }
+    LifecycleResumeEffect(m, now) {
+        val job = App.it.scope.launch {
+            while (true) {
+                if (m != null && m.currentMediaItem != null) { k.pos.longValue = m.currentPosition; if (m.duration > 0) k.dur.longValue = m.duration }
+                if (!now.playing) break
+                delay(500)
+            }
+        }
+        onPauseOrDispose { job.cancel() }
+    }
+    return k
+}
+
 @Composable
 fun PlayerScreen(nav: Nav) {
     val now by Now.state.collectAsStateWithLifecycle()
@@ -57,20 +76,9 @@ fun PlayerScreen(nav: Nav) {
         }
         return
     }
-    // The clock only runs while this screen is in front.
-    var pos by remember(now.id) { mutableLongStateOf(now.pos) }
-    var dur by remember(now.id) { mutableLongStateOf(now.dur) }
-    LifecycleResumeEffect(m, now) {
-        val job = App.it.scope.launch {
-            while (true) {
-                val c = m
-                if (c != null && c.currentMediaItem != null) { pos = c.currentPosition; if (c.duration > 0) dur = c.duration }
-                if (!now.playing) break
-                delay(500)
-            }
-        }
-        onPauseOrDispose { job.cancel() }
-    }
+    val clock = rememberClock(m, now)
+    var pos by clock.pos
+    val dur by clock.dur
     val land = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val live = m?.currentMediaItem?.mediaId == "ep:${r.e.id}"
     if (r.e.video && land && live) { FullVideo(m!!, pos, dur, now.playing, r.e.id, nav); return }
@@ -105,7 +113,7 @@ fun PlayerScreen(nav: Nav) {
 }
 
 @Composable
-private fun SeekBar(pos: Long, dur: Long, seek: (Long) -> Unit) {
+fun SeekBar(pos: Long, dur: Long, seek: (Long) -> Unit) {
     var drag by remember { mutableStateOf<Float?>(null) }
     val d = dur.coerceAtLeast(1)
     val shown = drag?.let { (it * d).toLong() } ?: pos
@@ -116,18 +124,19 @@ private fun SeekBar(pos: Long, dur: Long, seek: (Long) -> Unit) {
 }
 
 @Composable
-private fun Transport(m: MediaController?, playing: Boolean, id: Long, size: Int, tint: Color = LocalContentColor.current) {
+fun Transport(m: MediaController?, playing: Boolean, id: Long, size: Int, tint: Color = LocalContentColor.current, next: Boolean = false) {
     val back by App.it.prefs.skipBack.flow.collectAsState()
     val fwd by App.it.prefs.skipForward.flow.collectAsState()
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton({ m?.seekBack() }, Modifier.size(56.dp)) { Icon(Icons.Default.FastRewind, "Back $back seconds", Modifier.size(34.dp), tint) }; Text("${back}s", style = MaterialTheme.typography.labelSmall, color = tint) }
         FilledIconButton({ App.it.link.toggle(id) }, Modifier.size(size.dp)) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(36.dp)) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton({ m?.seekForward() }, Modifier.size(56.dp)) { Icon(Icons.Default.FastForward, "Forward $fwd seconds", Modifier.size(34.dp), tint) }; Text("${fwd}s", style = MaterialTheme.typography.labelSmall, color = tint) }
+        if (next) Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton({ m?.sendCustomCommand(PlaybackService.NEXT, android.os.Bundle.EMPTY) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, "Next in queue", Modifier.size(34.dp), tint) }; Text("Next", style = MaterialTheme.typography.labelSmall, color = tint) }
     }
 }
 
 @Composable
-private fun SpeedRow(m: MediaController?) {
+fun SpeedRow(m: MediaController?) {
     val all by App.it.prefs.speed.flow.collectAsState()
     val own by Now.speed.collectAsState()
     val speed = if (own > 0) own else all

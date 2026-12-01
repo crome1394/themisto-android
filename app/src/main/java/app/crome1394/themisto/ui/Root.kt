@@ -4,6 +4,15 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -94,9 +103,17 @@ private fun MiniPlayer(nav: Nav) {
     if (now.id == 0L) return
     val row by remember(now.id) { App.it.repo.episodes.watch(now.id) }.collectAsStateWithLifecycle(null)
     val r = row ?: return
-    Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var dragged by remember { mutableFloatStateOf(0f) }
+    val need = with(LocalDensity.current) { 28.dp.toPx() }
+    val drag = rememberDraggableState { d -> dragged += d; if (dragged < -need) open = true else if (dragged > need) open = false }
+    Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).draggable(drag, Orientation.Vertical, onDragStarted = { dragged = 0f })
+        .semantics { customActions = listOf(CustomAccessibilityAction(if (open) "Hide controls" else "Show controls") { open = !open; true }) }) {
         Column {
-            if (now.dur > 0) LinearProgressIndicator({ (now.pos.toFloat() / now.dur).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {})
+            Box(Modifier.fillMaxWidth().padding(top = 5.dp), Alignment.Center) {
+                Box(Modifier.size(32.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
+            }
+            if (now.dur > 0 && !open) LinearProgressIndicator({ (now.pos.toFloat() / now.dur).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {})
             Row(Modifier.clickable(onClickLabel = "Open player") { nav.go("player") }.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FeedArt(r.e.feedId, r.artVersion, Modifier.size(44.dp), 8)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -105,7 +122,20 @@ private fun MiniPlayer(nav: Nav) {
                 }
                 IconButton({ App.it.link.toggle(r.e.id) }) { Icon(if (now.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (now.playing) "Pause" else "Play") }
             }
+            AnimatedVisibility(open) { MiniControls(now) }
         }
+    }
+}
+
+@Composable
+private fun MiniControls(now: Now.State) {
+    val m by App.it.link.controller.collectAsState()
+    val clock = rememberClock(m, now)
+    var pos by clock.pos
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        SeekBar(pos, clock.dur.longValue) { pos = it; m?.seekTo(it) }
+        Transport(m, now.playing, now.id, 52, next = true)
+        SpeedRow(m)
     }
 }
 
