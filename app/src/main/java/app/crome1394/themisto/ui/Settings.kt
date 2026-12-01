@@ -2,6 +2,10 @@ package app.crome1394.themisto.ui
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.crome1394.themisto.widget.WidgetConfigActivity
 import app.crome1394.themisto.widget.PlayerWidget
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +26,7 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(nav: Nav) {
     val p = App.it.prefs
     val snack = LocalSnack.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-opml")) { uri ->
         if (uri != null) scope.launch { runCatching { App.it.repo.exportOpml(uri) }.onSuccess { snack.showSnackbar("Exported") }.onFailure { snack.showSnackbar("Export failed: ${it.message}") } }
@@ -54,7 +59,14 @@ fun SettingsScreen(nav: Nav) {
                     val m = AppWidgetManager.getInstance(App.it)
                     if (m.isRequestPinAppWidgetSupported) m.requestPinAppWidget(ComponentName(App.it, PlayerWidget::class.java), null, null)
                     else scope.launch { snack.showSnackbar("This home screen adds widgets from its own menu") }
-                }, supportingContent = { Text("Hold it there and choose the pencil to change its look") }, colors = clear)
+                }, colors = clear)
+                val ids = remember { mutableStateOf(intArrayOf()) }
+                LifecycleResumeEffect(Unit) { ids.value = PlayerWidget.ids(App.it); onPauseOrDispose {} }
+                ids.value.forEachIndexed { i, w ->
+                    ListItem({ Text(if (ids.value.size == 1) "Customize widget" else "Customize widget ${i + 1}") }, Modifier.clickable {
+                        context.startActivity(Intent(context, WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, w))
+                    }, supportingContent = { Text("Transparency, colors, text size and buttons") }, colors = clear)
+                }
             }
             Section("Backup") {
                 ListItem({ Text("Export OPML file") }, Modifier.clickable { export.launch("themisto-podcasts.opml") }, supportingContent = { Text("Your list of podcasts, readable by other apps") }, colors = clear)

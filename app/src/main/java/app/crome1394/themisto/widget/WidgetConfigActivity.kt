@@ -28,8 +28,10 @@ class WidgetConfigActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-        setResult(Activity.RESULT_CANCELED, result)
         if (id == AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return }
+        // Leaving without Save still places the widget, with its current look.
+        setResult(Activity.RESULT_OK, result)
+        PlayerWidget.refresh(this)
         enableEdgeToEdge()
         setContent {
             ThemistoTheme {
@@ -38,7 +40,7 @@ class WidgetConfigActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { data = PlayerWidget.data(this@WidgetConfigActivity) }
                 Scaffold(topBar = { TopAppBar({ Text("Widget") }) }, bottomBar = {
                     Surface { Button({
-                        s.save(this, id); PlayerWidget.refresh(this); setResult(Activity.RESULT_OK, result); finish()
+                        s.save(this, id); PlayerWidget.refresh(this); finish()
                     }, Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) { Text("Save") } }
                 }) { pad ->
                     Column(Modifier.padding(pad)) {
@@ -53,9 +55,9 @@ class WidgetConfigActivity : ComponentActivity() {
                             }
                         }
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            Level("Transparency ${100 - s.opacity}%", 100 - s.opacity, 0..100) { s = s.copy(opacity = 100 - it) }
                             Head("Background")
                             Chips(WidgetStyle.THEMES, s.theme) { s = s.copy(theme = it) }
-                            Level("Opacity ${s.opacity}%", s.opacity, 0..100) { s = s.copy(opacity = it) }
                             Level("Text size ${s.textSize}", s.textSize, 11..20) { s = s.copy(textSize = it) }
                             Head("Show")
                             Check("Podcast icon", s.art) { s = s.copy(art = it) }

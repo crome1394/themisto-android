@@ -89,8 +89,7 @@ class PlayerWidget : AppWidgetProvider() {
             }
         }
 
-        fun placed(c: Context) = ids(c).isNotEmpty()
-        private fun ids(c: Context) = AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c, PlayerWidget::class.java))
+        fun ids(c: Context) = AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c, PlayerWidget::class.java))
 
         suspend fun data(c: Context): WidgetData = withContext(Dispatchers.IO) {
             val repo = App.it.repo
