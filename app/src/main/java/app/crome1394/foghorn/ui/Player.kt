@@ -26,6 +26,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -37,8 +38,10 @@ import app.crome1394.foghorn.data.Dl
 import app.crome1394.foghorn.play.Now
 import app.crome1394.foghorn.play.PlaybackService
 import app.crome1394.foghorn.play.Sleep
+import app.crome1394.foghorn.play.videoShown
 import app.crome1394.foghorn.widget.PlayerWidget
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -159,6 +162,10 @@ private fun Video(m: MediaController, modifier: Modifier) {
         val l = object : Player.Listener { override fun onVideoSizeChanged(v: VideoSize) { ratio = ratio(v) } }
         m.addListener(l)
         onDispose { m.removeListener(l) }
+    }
+    LifecycleStartEffect(m) {
+        videoShown.update { it + 1 }
+        onStopOrDispose { videoShown.update { it - 1 } }
     }
     Box(modifier, Alignment.Center) { PlayerSurface(m, Modifier.aspectRatio(ratio).background(Color.Black)) }
 }

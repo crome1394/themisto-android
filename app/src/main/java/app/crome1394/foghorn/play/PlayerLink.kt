@@ -39,6 +39,9 @@ object Now {
     }
 }
 
+/** How many video surfaces are on screen. With none, the service stops decoding the picture and plays on as audio. */
+val videoShown = MutableStateFlow(0)
+
 /** The screens' connection to the playback service; open only while a screen is showing. */
 class PlayerLink(private val c: Context) {
     val controller = MutableStateFlow<MediaController?>(null)

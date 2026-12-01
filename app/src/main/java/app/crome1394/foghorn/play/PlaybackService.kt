@@ -20,6 +20,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
 import java.io.File
@@ -67,6 +68,13 @@ class PlaybackService : MediaLibraryService() {
             .setMediaButtonPreferences(buttons())
             .build()
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_horn) })
+        scope.launch {
+            videoShown.collectLatest { n ->
+                // A rotation swaps surfaces; don't drop the picture for that moment.
+                if (n == 0) delay(700)
+                exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, n == 0).build()
+            }
+        }
         scope.launch { prefs.skipBack.flow.collect { exo.setSeekBackIncrementMs(it * 1000L) } }
         scope.launch { prefs.skipForward.flow.collect { exo.setSeekForwardIncrementMs(it * 1000L) } }
         scope.launch {
