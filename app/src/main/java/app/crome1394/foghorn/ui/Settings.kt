@@ -1,5 +1,8 @@
 package app.crome1394.foghorn.ui
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import app.crome1394.foghorn.widget.PlayerWidget
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -45,6 +48,13 @@ fun SettingsScreen(nav: Nav) {
                 Toggle("Continue with the next in queue", p.playNext)
                 Choice("Skip back", p.skipBack, listOf(5, 10, 15, 30).map { it to "$it seconds" })
                 Choice("Skip forward", p.skipForward, listOf(10, 15, 30, 45, 60).map { it to "$it seconds" })
+            }
+            Section("Widget") {
+                ListItem({ Text("Add widget to home screen") }, Modifier.clickable {
+                    val m = AppWidgetManager.getInstance(App.it)
+                    if (m.isRequestPinAppWidgetSupported) m.requestPinAppWidget(ComponentName(App.it, PlayerWidget::class.java), null, null)
+                    else scope.launch { snack.showSnackbar("This home screen adds widgets from its own menu") }
+                }, supportingContent = { Text("Hold it there and choose the pencil to change its look") }, colors = clear)
             }
             Section("Backup") {
                 ListItem({ Text("Export OPML file") }, Modifier.clickable { export.launch("foghorn-podcasts.opml") }, supportingContent = { Text("Your list of podcasts, readable by other apps") }, colors = clear)
