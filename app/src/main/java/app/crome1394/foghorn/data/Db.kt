@@ -111,6 +111,8 @@ interface EpisodeDao {
     @Query("$ROW WHERE e.id = :id") suspend fun row(id: Long): Row?
     @Query("$ROW WHERE e.title LIKE '%' || :q || '%' OR f.title LIKE '%' || :q || '%' ORDER BY e.pubDate DESC LIMIT 50") suspend fun search(q: String): List<Row>
     @Query("$ROW WHERE e.lastPlayed > 0 AND e.played = 0 ORDER BY e.lastPlayed DESC LIMIT 1") suspend fun lastPlayed(): Row?
+    @Query("$ROW LEFT JOIN Notes n ON n.episodeId = e.id WHERE e.title LIKE :like ESCAPE '\\' OR e.author LIKE :like ESCAPE '\\' OR n.html LIKE :like ESCAPE '\\' ORDER BY (e.title LIKE :like ESCAPE '\\') DESC, e.pubDate DESC LIMIT 100")
+    fun find(like: String): Flow<List<Row>>
     @Query("SELECT COUNT(*) FROM Episode WHERE inbox = 1") fun inboxCount(): Flow<Int>
     @Query("SELECT e.title, e.author, COALESCE(n.html, '') AS html FROM Episode e LEFT JOIN Notes n ON n.episodeId = e.id WHERE e.feedId = :feed ORDER BY e.pubDate DESC LIMIT 100")
     suspend fun samples(feed: Long): List<Sample>

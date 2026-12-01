@@ -58,6 +58,7 @@ fun PodcastsScreen(nav: Nav) {
     var icon by remember { mutableStateOf<Feed?>(null) }
     Column {
         TopAppBar({ Text("Foghorn") }, actions = {
+            SearchButton(nav)
             IconButton({ nav.go("add") }) { Icon(Icons.Default.Add, "Add podcast") }
             IconButton({ nav.go("settings") }) { Icon(Icons.Default.Settings, "Settings") }
         })

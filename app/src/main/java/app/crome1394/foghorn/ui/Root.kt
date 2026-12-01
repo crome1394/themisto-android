@@ -58,6 +58,7 @@ fun Root(nav: Nav) {
                 when {
                     top == null -> when (nav.tab) { 0 -> PodcastsScreen(nav); 1 -> InboxScreen(nav); 2 -> QueueScreen(nav); else -> DownloadsScreen(nav) }
                     top == "add" -> AddScreen(nav)
+                    top == "search" -> SearchScreen(nav)
                     top == "settings" -> SettingsScreen(nav)
                     top.startsWith("feed/") -> FeedScreen(nav, top.substringAfter('/').toLong())
                     top.startsWith("auto/") -> AutoScreen(nav, top.substringAfter('/').toLong())
@@ -119,6 +120,7 @@ private fun InboxScreen(nav: Nav) {
     val groups = remember(rows, mode) { Group.of(rows.orEmpty(), mode) }
     Column {
         TopAppBar({ Text("Inbox") }, actions = {
+            SearchButton(nav)
             GroupButton(App.it.prefs.inboxGroup)
             if (!rows.isNullOrEmpty()) IconButton({ ask = true }) { Icon(Icons.Default.DoneAll, "Clear inbox") }
         })
@@ -183,7 +185,7 @@ private fun QueueScreen(nav: Nav) {
         val left = list.sumOf { (it.e.durationMs - it.e.positionMs).coerceAtLeast(0) }
         TopAppBar({
             Column { Text("Queue"); if (list.isNotEmpty()) Text("${list.size} episodes, ${length(left)} left", style = MaterialTheme.typography.bodySmall) }
-        }, actions = { GroupButton(App.it.prefs.queueGroup) })
+        }, actions = { SearchButton(nav); GroupButton(App.it.prefs.queueGroup) })
         if (rows?.isEmpty() == true) Empty(Icons.AutoMirrored.Filled.QueueMusic, "Queue is empty", "Swipe an inbox episode to the right to add it here. Hold an episode and drag to change the order.")
         else LazyColumn(Modifier.fillMaxSize(), state) {
             for ((name, group) in groups) {
