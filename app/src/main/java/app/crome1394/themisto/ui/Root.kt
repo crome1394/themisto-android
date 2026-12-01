@@ -122,8 +122,8 @@ private fun MiniPlayer(nav: Nav) {
         .semantics { customActions = listOf(CustomAccessibilityAction(if (open) "Hide controls" else "Show controls") { open = !open; true }) },
         shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface)) {
         Column {
-            Box(Modifier.fillMaxWidth().padding(top = 5.dp), Alignment.Center) {
-                Box(Modifier.size(32.dp, 4.dp).background(LocalContentColor.current.copy(alpha = 0.35f), CircleShape))
+            Box(Modifier.fillMaxWidth()) {
+                Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).size(32.dp, 4.dp).background(LocalContentColor.current.copy(alpha = 0.35f), CircleShape))
             }
             Row(Modifier.clickable(onClickLabel = "Open player") { nav.go("player") }.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FeedArt(r.e.feedId, r.artVersion, Modifier.size(44.dp), 22)
@@ -131,6 +131,7 @@ private fun MiniPlayer(nav: Nav) {
                     Text(r.e.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(r.feedTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 }
+                if (open) TinyCollapse("Hide controls", LocalContentColor.current, LocalContentColor.current.copy(alpha = 0.12f)) { open = false }
                 IconButton({ App.it.link.toggle(r.e.id) }) { Icon(if (now.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (now.playing) "Pause" else "Play") }
             }
             AnimatedVisibility(open) { MiniControls(now) }

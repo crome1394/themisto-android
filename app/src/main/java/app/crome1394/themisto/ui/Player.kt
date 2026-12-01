@@ -108,7 +108,7 @@ fun PlayerScreen(nav: Nav) {
         })
     }) { pad ->
         val art: @Composable (Modifier) -> Unit = { mod ->
-            if (r.e.video && live) Video(m!!, mod, onDouble = { screen.enter(it) }) else FeedArt(r.e.feedId, r.artVersion, mod.aspectRatio(1f), 20)
+            if (r.e.video && live) Video(m!!, mod, collapse = { nav.back() }, onDouble = { screen.enter(it) }) else FeedArt(r.e.feedId, r.artVersion, mod.aspectRatio(1f), 20)
         }
         val controls: @Composable () -> Unit = {
             Text(r.e.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -254,7 +254,7 @@ fun TinyCollapse(label: String, tint: Color, back: Color, modifier: Modifier = M
     }
 
 @Composable
-private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? = null, onDouble: (wide: Boolean) -> Unit) {
+private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? = null, collapse: (() -> Unit)? = null, onDouble: (wide: Boolean) -> Unit) {
     var ratio by remember { mutableFloatStateOf(ratio(m.videoSize)) }
     DisposableEffect(m) {
         val l = object : Player.Listener { override fun onVideoSizeChanged(v: VideoSize) { ratio = ratio(v) } }
@@ -268,8 +268,11 @@ private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? =
     val tap by rememberUpdatedState(onTap)
     val double by rememberUpdatedState(onDouble)
     Box(modifier, Alignment.Center) {
-        PlayerSurface(m, Modifier.aspectRatio(ratio).background(Color.Black).semantics { contentDescription = "Video" }
+        Box(Modifier.aspectRatio(ratio)) {
+        PlayerSurface(m, Modifier.fillMaxSize().background(Color.Black).semantics { contentDescription = "Video" }
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { double(ratio >= 1f) }, onTap = { tap?.invoke() }) })
+        if (collapse != null) TinyCollapse("Collapse video", Color.White, Color(0x88000000), Modifier.align(Alignment.TopEnd), collapse)
+        }
     }
 }
 
