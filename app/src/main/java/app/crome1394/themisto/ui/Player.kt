@@ -27,6 +27,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -96,9 +97,19 @@ fun PlayerScreen(nav: Nav) {
     val land = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val live = m?.currentMediaItem?.mediaId == "ep:${r.e.id}"
     val screen = rememberScreenMode(land)
+    val controls = remember { mutableStateOf(true) }
+    // One video view, moved between layouts. Building a new one on every switch sometimes left the picture black.
+    val mc = m
+    val video = remember(mc) {
+        movableContentOf { mod: Modifier, full: Boolean ->
+            val spot by App.it.prefs.collapse.flow.collectAsState()
+            if (mc != null) Video(mc, mod, onTap = { controls.value = !controls.value }.takeIf { full },
+                collapse = { nav.back() }.takeIf { !full && spot == Collapse.VIDEO }) { wide -> if (full) screen.leave() else screen.enter(wide) }
+        }
+    }
     if (r.e.video && live && (screen.mode == ScreenMode.FULL || (screen.mode == ScreenMode.AUTO && land))) {
         BackHandler(screen.mode == ScreenMode.FULL) { screen.leave() }
-        FullVideo(m!!, pos, dur, now.playing, r.e.id, nav) { screen.leave() }
+        FullVideo(m!!, pos, dur, now.playing, r.e.id, nav, controls, { video(Modifier.fillMaxSize(), true) }) { screen.leave() }
         return
     }
 
@@ -110,7 +121,7 @@ fun PlayerScreen(nav: Nav) {
         })
     }) { pad ->
         val art: @Composable (Modifier) -> Unit = { mod ->
-            if (r.e.video && live) Video(m!!, mod, collapse = { nav.back() }.takeIf { spot == Collapse.VIDEO }, onDouble = { screen.enter(it) }) else FeedArt(r.e.feedId, r.artVersion, mod.aspectRatio(1f), 20)
+            if (r.e.video && live) video(mod, false) else FeedArt(r.e.feedId, r.artVersion, mod.aspectRatio(1f), 20)
         }
         val controls: @Composable () -> Unit = {
             Text(r.e.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -259,6 +270,13 @@ fun TinyCollapse(label: String, tint: Color, back: Color, modifier: Modifier = M
     }
 
 @Composable
+private fun darkScheme(): ColorScheme {
+    val c = LocalContext.current
+    val p = App.it.prefs
+    return remember { Themes.scheme(c, p.theme.value, true, p.black.value) }
+}
+
+@Composable
 private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? = null, collapse: (() -> Unit)? = null, onDouble: (wide: Boolean) -> Unit) {
     var ratio by remember { mutableFloatStateOf(ratio(m.videoSize)) }
     DisposableEffect(m) {
@@ -284,8 +302,9 @@ private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? =
 private fun ratio(v: VideoSize) = if (v.width > 0 && v.height > 0) v.width * v.pixelWidthHeightRatio / v.height else 16 / 9f
 
 @Composable
-private fun FullVideo(m: MediaController, pos: Long, dur: Long, playing: Boolean, id: Long, nav: Nav, leave: () -> Unit) {
-    var show by remember { mutableStateOf(true) }
+private fun FullVideo(m: MediaController, pos: Long, dur: Long, playing: Boolean, id: Long, nav: Nav, controls: MutableState<Boolean>, video: @Composable () -> Unit, leave: () -> Unit) {
+    var show by controls
+    LaunchedEffect(Unit) { show = true }
     LaunchedEffect(show, playing) { if (show && playing) { delay(3500); show = false } }
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -297,8 +316,9 @@ private fun FullVideo(m: MediaController, pos: Long, dur: Long, playing: Boolean
     }
     DisposableEffect(playing) { view.keepScreenOn = playing; onDispose { view.keepScreenOn = false } }
     Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures(onDoubleTap = { leave() }, onTap = { show = !show }) }, Alignment.Center) {
-        Video(m, Modifier.fillMaxSize(), { show = !show }) { leave() }
-        if (show) {
+        video()
+        // Over video the controls use the dark version of the theme.
+        if (show) MaterialTheme(darkScheme()) {
             Box(Modifier.fillMaxSize().background(Color(0x77000000)))
             CompositionLocalProvider(LocalContentColor provides Color.White) {
                 IconButton({ nav.back() }, Modifier.align(Alignment.TopStart).padding(16.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Close player") }
