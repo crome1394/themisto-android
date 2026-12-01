@@ -132,7 +132,7 @@ private fun MiniPlayer(nav: Nav) {
                 IconButton({ App.it.link.toggle(r.e.id) }) { Icon(if (now.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (now.playing) "Pause" else "Play") }
             }
             AnimatedVisibility(open) { MiniControls(now) }
-            if (now.dur > 0 && !open) LinearProgressIndicator({ (now.pos.toFloat() / now.dur).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {})
+            if (now.dur > 0 && !open) LinearProgressIndicator({ (now.pos.toFloat() / now.dur).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(2.dp), drawStopIndicator = {})
         }
     }
 }
