@@ -167,17 +167,17 @@ fun FeedScreen(nav: Nav, id: Long) {
         })
         LazyColumn(Modifier.fillMaxSize()) {
             item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) { Row(Modifier.padding(12.dp)) {
                     FeedArt(f.id, f.artVersion, Modifier.size(96.dp).clickable(onClickLabel = "Change icon") { icon = true }, 14)
                     Column(Modifier.padding(start = 16.dp)) {
                         if (f.author.isNotEmpty()) Text(f.author, style = MaterialTheme.typography.titleSmall)
                         Text(AutoRule.plain(f.description).trim().replace(Regex("\\s+"), " "), maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
+                } }
                 AssistChip({ nav.go("auto/$id") }, { Text(autoText(f)) }, Modifier.padding(horizontal = 16.dp), leadingIcon = { Icon(Icons.Default.DownloadForOffline, null, Modifier.size(18.dp)) })
                 if (f.error.isNotEmpty()) Text("Last update failed: ${f.error}", Modifier.padding(16.dp, 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            items(rows.filter { !hide || !it.e.played }, key = { it.e.id }) { r -> EpisodeRow(r, nav, showFeed = false) }
+            items(rows.filter { !hide || !it.e.played }, key = { it.e.id }) { r -> Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EpisodeRow(r, nav, showFeed = false) } }
         }
     }
     if (icon) IconDialog(f) { icon = false }

@@ -122,7 +122,7 @@ fun Swipeable(right: Swipe?, left: Swipe?, content: @Composable () -> Unit) {
         if (now != armed) { armed = now; if (now) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
         scope.launch { x.snapTo(to) }
     }
-    Box(Modifier.onSizeChanged { w = it.width.coerceAtLeast(1) }.draggable(drag, Orientation.Horizontal, onDragStopped = {
+    Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).onSizeChanged { w = it.width.coerceAtLeast(1) }.draggable(drag, Orientation.Horizontal, onDragStopped = {
         val s = if (x.value > 0) right else left
         val go = armed
         armed = false
@@ -133,7 +133,7 @@ fun Swipeable(right: Swipe?, left: Swipe?, content: @Composable () -> Unit) {
         if (s != null) {
             val cs = MaterialTheme.colorScheme
             Row(
-                Modifier.matchParentSize().background(if (armed) cs.primaryContainer else cs.surfaceVariant).padding(horizontal = 20.dp),
+                Modifier.matchParentSize().clip(MaterialTheme.shapes.medium).background(if (armed) cs.primaryContainer else cs.surfaceVariant).padding(horizontal = 20.dp),
                 if (x.value > 0) Arrangement.Start else Arrangement.End, Alignment.CenterVertically,
             ) { Icon(s.icon, null); Spacer(Modifier.width(8.dp)); Text(s.label) }
         }
@@ -147,11 +147,11 @@ fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, handle: (@Composable 
     val repo = App.it.repo
     var menu by remember { mutableStateOf(false) }
     val now by Now.state.collectAsState()
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    ElevatedCard(Modifier.fillMaxWidth()) {
         Box {
             Row(
                 Modifier.fillMaxWidth().combinedClickable(onLongClick = { menu = true }, onLongClickLabel = "More") { nav.go("episode/${r.e.id}") }
-                    .padding(start = if (handle == null) 16.dp else 0.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(start = if (handle == null) 12.dp else 0.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 handle?.invoke()

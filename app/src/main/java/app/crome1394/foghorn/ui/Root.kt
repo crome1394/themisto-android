@@ -84,7 +84,7 @@ private fun MiniPlayer(nav: Nav) {
     if (now.id == 0L) return
     val row by remember(now.id) { App.it.repo.episodes.watch(now.id) }.collectAsStateWithLifecycle(null)
     val r = row ?: return
-    Surface(tonalElevation = 4.dp) {
+    Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
         Column {
             if (now.dur > 0) LinearProgressIndicator({ (now.pos.toFloat() / now.dur).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {})
             Row(Modifier.clickable(onClickLabel = "Open player") { nav.go("player") }.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
