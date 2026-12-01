@@ -103,7 +103,7 @@ fun PlayerScreen(nav: Nav) {
     }
 
     val spot by App.it.prefs.collapse.flow.collectAsState()
-    Scaffold(topBar = {
+    Scaffold(contentWindowInsets = WindowInsets.safeDrawing, topBar = {
         TopAppBar({}, navigationIcon = { IconButton({ nav.back() }) { Icon(Icons.Default.KeyboardArrowDown, "Close player") } }, actions = {
             SleepButton()
             IconButton({ nav.go("episode/${r.e.id}") }) { Icon(Icons.Default.Info, "Show notes") }

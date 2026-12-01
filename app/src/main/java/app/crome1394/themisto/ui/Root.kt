@@ -59,7 +59,9 @@ fun Root(nav: Nav) {
         // The player lies over the screen it was opened from, which shows as it's swiped away.
         val top = nav.stack.lastOrNull { it != "player" || !player }
         Scaffold(
-            modifier = if (player) Modifier.clearAndSetSemantics {} else Modifier,
+            // Sideways, a three-button bar or camera cutout sits beside the content.
+            modifier = (if (player) Modifier.clearAndSetSemantics {} else Modifier)
+                .background(MaterialTheme.colorScheme.surfaceContainer).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             snackbarHost = { SnackbarHost(snack) },
             contentWindowInsets = WindowInsets(0),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
