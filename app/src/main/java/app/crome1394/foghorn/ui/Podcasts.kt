@@ -136,8 +136,8 @@ fun IconDialog(f: Feed, close: () -> Unit) {
                 Icon(Icons.Default.Image, null); Spacer(Modifier.width(8.dp)); Text("Choose a picture")
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Art.COLORS.forEach { c ->
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(Color(c)).clickable(onClickLabel = "Color") { color = c }, Alignment.Center) { if (c == color) Icon(Icons.Default.Check, "Selected", tint = Color.White) }
+                Art.COLORS.forEachIndexed { i, c ->
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(Color(c)).semantics { contentDescription = "Color ${i + 1}" }.clickable { color = c }, Alignment.Center) { if (c == color) Icon(Icons.Default.Check, "Selected", tint = Color.White) }
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
