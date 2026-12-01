@@ -58,6 +58,8 @@ class WidgetConfigActivity : ComponentActivity() {
                             Level("Transparency ${100 - s.opacity}%", 100 - s.opacity, 0..100) { s = s.copy(opacity = 100 - it) }
                             Head("Background")
                             Chips(WidgetStyle.THEMES, s.theme) { s = s.copy(theme = it) }
+                            Head("Text and buttons")
+                            Chips(WidgetStyle.INKS, s.ink) { s = s.copy(ink = it) }
                             Level("Text size ${s.textSize}", s.textSize, 11..20) { s = s.copy(textSize = it) }
                             Head("Show")
                             Check("Podcast icon", s.art) { s = s.copy(art = it) }

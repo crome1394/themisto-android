@@ -33,17 +33,19 @@ import org.json.JSONObject
 data class WidgetStyle(
     val theme: Int = SYSTEM, val opacity: Int = 100, val art: Boolean = true, val title: Boolean = true, val feed: Boolean = true,
     val progress: Boolean = true, val back: Boolean = true, val forward: Boolean = true, val next: Boolean = false, val speed: Boolean = false,
-    val inbox: Boolean = false, val list: Boolean = true, val textSize: Int = 14, val tap: Int = 0,
+    val inbox: Boolean = false, val list: Boolean = true, val textSize: Int = 14, val tap: Int = 0, val ink: Int = 0,
 ) {
     fun save(c: Context, id: Int) = sp(c).edit {
         putString("$id", JSONObject().put("theme", theme).put("opacity", opacity).put("art", art).put("title", title).put("feed", feed)
             .put("progress", progress).put("back", back).put("forward", forward).put("next", next).put("speed", speed)
-            .put("inbox", inbox).put("list", list).put("textSize", textSize).put("tap", tap).toString())
+            .put("inbox", inbox).put("list", list).put("textSize", textSize).put("tap", tap).put("ink", ink).toString())
     }
 
     companion object {
         const val SYSTEM = 0; const val LIGHT = 1; const val DARK = 2; const val BLACK = 3
         val THEMES = listOf("System", "Light", "Dark", "Black")
+        /** Text and button color: matching the background, or fixed for see-through widgets. */
+        val INKS = listOf("Match", "White", "Black")
         val TAPS = listOf("Player", "Queue", "Inbox", "Podcasts")
         val TAP_ROUTES = listOf("player", "queue", "inbox", "podcasts")
         private fun sp(c: Context) = c.getSharedPreferences("widgets", Context.MODE_PRIVATE)
@@ -53,7 +55,7 @@ data class WidgetStyle(
             return WidgetStyle(o.optInt("theme", d.theme), o.optInt("opacity", d.opacity), o.optBoolean("art", d.art), o.optBoolean("title", d.title),
                 o.optBoolean("feed", d.feed), o.optBoolean("progress", d.progress), o.optBoolean("back", d.back), o.optBoolean("forward", d.forward),
                 o.optBoolean("next", d.next), o.optBoolean("speed", d.speed), o.optBoolean("inbox", d.inbox), o.optBoolean("list", d.list),
-                o.optInt("textSize", d.textSize), o.optInt("tap", d.tap))
+                o.optInt("textSize", d.textSize), o.optInt("tap", d.tap), o.optInt("ink", d.ink))
         }
         fun delete(c: Context, id: Int) = sp(c).edit { remove("$id") }
     }
@@ -103,7 +105,7 @@ class PlayerWidget : AppWidgetProvider() {
 
         fun views(c: Context, s: WidgetStyle, d: WidgetData, width: Int, height: Int): RemoteViews {
             val v = RemoteViews(c.packageName, R.layout.widget)
-            val col = Colors(c, s.theme)
+            val col = Colors(c, s.theme, s.ink)
             col.set(v, R.id.bg, "setColorFilter", col.bg)
             v.setInt(R.id.bg, "setImageAlpha", s.opacity * 255 / 100)
 
@@ -158,7 +160,7 @@ class PlayerWidget : AppWidgetProvider() {
     }
 
     /** Day and night colors; on Android 12+ the launcher switches between them by itself. */
-    private class Colors(private val c: Context, theme: Int) {
+    private class Colors(private val c: Context, theme: Int, ink: Int) {
         private val you = Build.VERSION.SDK_INT >= 31 && theme == WidgetStyle.SYSTEM
         private fun res(id: Int, or: Int) = if (you) c.getColor(id) else or
         private val light = Triple(0xFFF7F7FA.toInt(), 0xFF1A1C1E.toInt(), 0xFF5A5F66.toInt())
@@ -169,8 +171,9 @@ class PlayerWidget : AppWidgetProvider() {
         private val night = when (theme) { WidgetStyle.DARK -> dark; WidgetStyle.BLACK -> black; WidgetStyle.LIGHT -> light
             else -> if (Build.VERSION.SDK_INT >= 31) Triple(res(android.R.color.system_neutral1_800, dark.first), res(android.R.color.system_neutral1_50, dark.second), res(android.R.color.system_accent1_200, dark.third)) else dark }
         val bg = day.first to night.first
-        val text = day.second to night.second
-        val soft = day.third to night.third
+        private val fixed = when (ink) { 1 -> Color.WHITE to 0xFFE2E4E8.toInt(); 2 -> Color.BLACK to 0xFF2A2D31.toInt(); else -> null }
+        val text = fixed?.let { it.first to it.first } ?: (day.second to night.second)
+        val soft = fixed?.let { it.second to it.second } ?: (day.third to night.third)
 
         fun set(v: RemoteViews, id: Int, method: String, p: Pair<Int, Int>) {
             if (Build.VERSION.SDK_INT >= 31) v.setColorInt(id, method, p.first, p.second)
