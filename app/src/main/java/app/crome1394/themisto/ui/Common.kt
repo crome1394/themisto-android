@@ -265,20 +265,3 @@ fun GroupHead(title: String, count: Int) = Row(Modifier.fillMaxWidth().padding(s
     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Text("$count", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
-
-@Composable
-fun inboxSwipes(r: Row): Pair<Swipe, Swipe> {
-    val snack = LocalSnack.current
-    val scope = rememberCoroutineScope()
-    val repo = App.it.repo
-    fun undo(msg: String, back: suspend () -> Unit) = scope.launch {
-        if (snack.showSnackbar(msg, "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) back()
-    }
-    return Swipe(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to queue") {
-        App.it.scope.launch { repo.enqueue(r.e.id) }
-        undo("Added to queue") { repo.dequeue(r.e.id); repo.episodes.setInbox(r.e.id, true) }
-    } to Swipe(Icons.Default.Check, "Remove from inbox") {
-        App.it.scope.launch { repo.episodes.setInbox(r.e.id, false) }
-        undo("Removed from inbox") { repo.episodes.setInbox(r.e.id, true) }
-    }
-}

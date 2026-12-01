@@ -264,11 +264,25 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     }
 
     suspend fun markPlayed(id: Long, on: Boolean) {
-        db.withTransaction {
-            episodes.played(id, on)
-            if (on) queue.edit { it - id }
-        }
-        if (on && prefs.deletePlayed.value && episodes.row(id)?.e?.saved == false) { cancelDownload(id); episodes.setInbox(id, false); removeDownload(id) }
+        setPlayed(id, on)
+        if (on) cleanPlayed(id)
+    }
+
+    suspend fun setPlayed(id: Long, on: Boolean) = db.withTransaction {
+        episodes.played(id, on)
+        if (on) queue.edit { it - id }
+    }
+
+    /** Puts an episode back as it was before it was marked played. */
+    suspend fun unplay(was: Episode) = db.withTransaction {
+        episodes.played(was.id, was.played)
+        episodes.position(was.id, was.positionMs)
+        episodes.setInbox(was.id, was.inbox)
+    }
+
+    /** Deletes a played episode's download, unless it's kept. */
+    suspend fun cleanPlayed(id: Long) {
+        if (prefs.deletePlayed.value && episodes.row(id)?.e?.saved == false) { cancelDownload(id); episodes.setInbox(id, false); removeDownload(id) }
     }
 
     // ---- Downloads

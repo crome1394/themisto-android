@@ -240,7 +240,7 @@ fun FeedScreen(nav: Nav, id: Long) {
                 AssistChip({ nav.go("auto/$id") }, { Text(autoText(f)) }, Modifier.padding(horizontal = 16.dp), leadingIcon = { Icon(Icons.Default.DownloadForOffline, null, Modifier.size(18.dp)) })
                 if (f.error.isNotEmpty()) Text("Last update failed: ${f.error}", Modifier.padding(16.dp, 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            items(shown, key = { it.e.id }) { r -> Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EpisodeRow(r, nav, showFeed = false, showHost = hosts) } }
+            items(shown, key = { it.e.id }) { r -> Swipeable(swipeFor(App.it.prefs.listRight, r), swipeFor(App.it.prefs.listLeft, r)) { EpisodeRow(r, nav, showFeed = false, showHost = hosts) } }
         }
         }
     }

@@ -71,6 +71,7 @@ fun SettingsScreen(nav: Nav) {
                     }, supportingContent = { Text("Transparency, colors, text size and buttons") }, colors = clear)
                 }
             }
+            SwipeSettings()
             Section("Backup") {
                 ListItem({ Text("Export OPML file") }, Modifier.clickable { export.launch("themisto-podcasts.opml") }, supportingContent = { Text("Your list of podcasts, readable by other apps") }, colors = clear)
             }

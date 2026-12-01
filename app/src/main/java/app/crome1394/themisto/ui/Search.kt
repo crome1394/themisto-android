@@ -53,7 +53,7 @@ fun SearchScreen(nav: Nav) {
                     OutlinedButton({ nav.prefill = t; nav.go("add") }, Modifier.fillMaxWidth().padding(12.dp, 8.dp)) { Icon(Icons.Default.Public, null); Spacer(Modifier.width(8.dp)); Text("Find new podcasts for \u201c$t\u201d", maxLines = 1) }
                 }
                 if (hits?.isEmpty() == true) item("none") { Text("No episodes match.", Modifier.padding(16.dp)) }
-                items(hits.orEmpty(), key = { it.e.id }) { r -> Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EpisodeRow(r, nav) } }
+                items(hits.orEmpty(), key = { it.e.id }) { r -> Swipeable(swipeFor(App.it.prefs.listRight, r), swipeFor(App.it.prefs.listLeft, r)) { EpisodeRow(r, nav) } }
             }
         }
     }

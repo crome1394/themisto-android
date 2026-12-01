@@ -170,7 +170,7 @@ private fun InboxScreen(nav: Nav) {
                 for ((name, group) in groups) {
                     if (mode != Group.NONE) item("head:$name") { GroupHead(name, group.size) }
                     items(group, key = { it.e.id }) { r ->
-                    val (right, left) = inboxSwipes(r)
+                    val right = swipeFor(App.it.prefs.inboxRight, r); val left = swipeFor(App.it.prefs.inboxLeft, r)
                     Box(Modifier.animateItem()) { Swipeable(right, left) { EpisodeRow(r, nav) } }
                     }
                 }
@@ -202,8 +202,9 @@ private fun DownloadsScreen(nav: Nav) {
         else LazyColumn(Modifier.fillMaxSize()) {
             items(l.orEmpty(), key = { it.e.id }) { r ->
                 Box(Modifier.animateItem()) {
-                    if (saved) Swipeable(null, Swipe(Icons.Default.BookmarkRemove, "Remove") { App.it.scope.launch { App.it.repo.episodes.setSaved(r.e.id, false) } }) { EpisodeRow(r, nav) }
-                    else Swipeable(null, Swipe(Icons.Default.Delete, if (r.e.dlState == app.crome1394.themisto.data.Dl.DONE) "Delete" else "Cancel") {
+                    val toQueue = swipeFor(SwipeAct.QUEUE, r)
+                    if (saved) Swipeable(toQueue, Swipe(Icons.Default.BookmarkRemove, "Remove") { App.it.scope.launch { App.it.repo.episodes.setSaved(r.e.id, false) } }) { EpisodeRow(r, nav) }
+                    else Swipeable(toQueue, Swipe(Icons.Default.Delete, if (r.e.dlState == app.crome1394.themisto.data.Dl.DONE) "Delete" else "Cancel") {
                         App.it.scope.launch { if (r.e.dlState == app.crome1394.themisto.data.Dl.DONE) App.it.repo.removeDownload(r.e.id) else App.it.repo.cancelDownload(r.e.id) }
                     }) { EpisodeRow(r, nav) }
                 }
@@ -241,7 +242,7 @@ private fun QueueScreen(nav: Nav) {
                 val mine = held == id
                 Box(Modifier.zIndex(if (mine) 1f else 0f).graphicsLayer { translationY = if (mine) dy else 0f; shadowElevation = if (mine) 12f else 0f }
                     .let { if (mine) it else it.animateItem() }) {
-                    Swipeable(null, Swipe(Icons.Default.Close, "Remove") {
+                    Swipeable(swipeFor(SwipeAct.PLAY, r), Swipe(Icons.Default.Close, "Remove") {
                         val order = list.map { it.e.id }
                         App.it.scope.launch { App.it.repo.dequeue(id) }
                         scope.launch { if (snack.showSnackbar("Removed from queue", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) App.it.repo.queue.replace(order) }

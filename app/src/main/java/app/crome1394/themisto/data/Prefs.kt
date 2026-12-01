@@ -49,5 +49,9 @@ class Prefs(c: Context) {
     val theme = P("theme", "system")
     val mode = P("mode", 0)
     val black = P("black", false)
+    val inboxRight = P("inboxRight", 1)
+    val inboxLeft = P("inboxLeft", 3)
+    val listRight = P("listRight", 1)
+    val listLeft = P("listLeft", 4)
     val tab = P("tab", 0)
 }
