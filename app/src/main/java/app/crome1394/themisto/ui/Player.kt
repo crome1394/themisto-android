@@ -1,7 +1,15 @@
 package app.crome1394.themisto.ui
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.view.OrientationEventListener
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -86,7 +94,12 @@ fun PlayerScreen(nav: Nav) {
     val dur by clock.dur
     val land = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val live = m?.currentMediaItem?.mediaId == "ep:${r.e.id}"
-    if (r.e.video && land && live) { FullVideo(m!!, pos, dur, now.playing, r.e.id, nav); return }
+    val screen = rememberScreenMode(land)
+    if (r.e.video && live && (screen.mode == ScreenMode.FULL || (screen.mode == ScreenMode.AUTO && land))) {
+        BackHandler(screen.mode == ScreenMode.FULL) { screen.leave() }
+        FullVideo(m!!, pos, dur, now.playing, r.e.id, nav) { screen.leave() }
+        return
+    }
 
     Scaffold(topBar = {
         TopAppBar({}, navigationIcon = { IconButton({ nav.back() }) { Icon(Icons.Default.KeyboardArrowDown, "Close player") } }, actions = {
@@ -95,7 +108,7 @@ fun PlayerScreen(nav: Nav) {
         })
     }) { pad ->
         val art: @Composable (Modifier) -> Unit = { mod ->
-            if (r.e.video && live) Video(m!!, mod) else FeedArt(r.e.feedId, r.artVersion, mod.aspectRatio(1f), 20)
+            if (r.e.video && live) Video(m!!, mod, onDouble = { screen.enter(it) }) else FeedArt(r.e.feedId, r.artVersion, mod.aspectRatio(1f), 20)
         }
         val controls: @Composable () -> Unit = {
             Text(r.e.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -200,8 +213,48 @@ private fun SleepButton() {
     }
 }
 
+/**
+ * Whether video fills the screen. [AUTO] follows the phone's rotation; double-tapping overrides it
+ * either way until the phone is upright again or the player closes.
+ */
+private enum class ScreenMode { AUTO, FULL, WINDOW }
+
+private class ScreenState(private val a: Activity) {
+    var mode by mutableStateOf(ScreenMode.AUTO)
+    fun enter(wide: Boolean) {
+        mode = ScreenMode.FULL
+        // A tall video fills the screen upright.
+        a.requestedOrientation = if (wide) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+    fun leave() { mode = ScreenMode.WINDOW; a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT }
+    fun auto() { mode = ScreenMode.AUTO; a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+}
+
 @Composable
-private fun Video(m: MediaController, modifier: Modifier) {
+private fun rememberScreenMode(land: Boolean): ScreenState {
+    val a = LocalView.current.context as Activity
+    val s = remember(a) { ScreenState(a) }
+    DisposableEffect(s) { onDispose { s.auto() } }
+    // After leaving full screen while holding the phone sideways, wait until it's upright to follow rotation again.
+    DisposableEffect(s.mode, land) {
+        val l = object : OrientationEventListener(a) {
+            override fun onOrientationChanged(deg: Int) { if (deg != ORIENTATION_UNKNOWN && (deg < 30 || deg > 330)) s.auto() }
+        }
+        if (s.mode == ScreenMode.WINDOW && !land) l.enable()
+        onDispose { l.disable() }
+    }
+    return s
+}
+
+/** A very small collapse arrow with a full-size touch area. */
+@Composable
+fun TinyCollapse(label: String, tint: Color, back: Color, modifier: Modifier = Modifier, click: () -> Unit) =
+    Box(modifier.size(40.dp).clickable(remember { MutableInteractionSource() }, null, onClickLabel = label, onClick = click).semantics { contentDescription = label }, Alignment.Center) {
+        Box(Modifier.size(18.dp).background(back, CircleShape), Alignment.Center) { Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(14.dp), tint) }
+    }
+
+@Composable
+private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? = null, onDouble: (wide: Boolean) -> Unit) {
     var ratio by remember { mutableFloatStateOf(ratio(m.videoSize)) }
     DisposableEffect(m) {
         val l = object : Player.Listener { override fun onVideoSizeChanged(v: VideoSize) { ratio = ratio(v) } }
@@ -212,13 +265,18 @@ private fun Video(m: MediaController, modifier: Modifier) {
         videoShown.update { it + 1 }
         onStopOrDispose { videoShown.update { it - 1 } }
     }
-    Box(modifier, Alignment.Center) { PlayerSurface(m, Modifier.aspectRatio(ratio).background(Color.Black)) }
+    val tap by rememberUpdatedState(onTap)
+    val double by rememberUpdatedState(onDouble)
+    Box(modifier, Alignment.Center) {
+        PlayerSurface(m, Modifier.aspectRatio(ratio).background(Color.Black).semantics { contentDescription = "Video" }
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { double(ratio >= 1f) }, onTap = { tap?.invoke() }) })
+    }
 }
 
 private fun ratio(v: VideoSize) = if (v.width > 0 && v.height > 0) v.width * v.pixelWidthHeightRatio / v.height else 16 / 9f
 
 @Composable
-private fun FullVideo(m: MediaController, pos: Long, dur: Long, playing: Boolean, id: Long, nav: Nav) {
+private fun FullVideo(m: MediaController, pos: Long, dur: Long, playing: Boolean, id: Long, nav: Nav, leave: () -> Unit) {
     var show by remember { mutableStateOf(true) }
     LaunchedEffect(show, playing) { if (show && playing) { delay(3500); show = false } }
     val view = LocalView.current
@@ -230,8 +288,8 @@ private fun FullVideo(m: MediaController, pos: Long, dur: Long, playing: Boolean
         onDispose { ic.show(WindowInsetsCompat.Type.systemBars()) }
     }
     DisposableEffect(playing) { view.keepScreenOn = playing; onDispose { view.keepScreenOn = false } }
-    Box(Modifier.fillMaxSize().background(Color.Black).clickable(remember { MutableInteractionSource() }, null) { show = !show }, Alignment.Center) {
-        Video(m, Modifier.fillMaxHeight())
+    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures(onDoubleTap = { leave() }, onTap = { show = !show }) }, Alignment.Center) {
+        Video(m, Modifier.fillMaxSize(), { show = !show }) { leave() }
         if (show) {
             Box(Modifier.fillMaxSize().background(Color(0x77000000)))
             CompositionLocalProvider(LocalContentColor provides Color.White) {
