@@ -12,9 +12,9 @@ Android Auto, and leaves out the rest. No account, no ads, no tracking.
 |---|---|---|---|
 | ![Podcast grid](docs/images/podcasts.png) | ![Inbox](docs/images/inbox.png) | ![Queue](docs/images/queue.png) | ![Player](docs/images/player.png) |
 
-| Auto-download rules | Widget |
-|---|---|
-| ![Auto-download](docs/images/auto-download.png) | ![Widget](docs/images/widget.png) |
+| Themes | Auto-download rules | Widget |
+|---|---|---|
+| ![Themes](docs/images/themes.png) | ![Auto-download](docs/images/auto-download.png) | ![Widget](docs/images/widget.png) |
 
 ## Features
 
@@ -22,10 +22,12 @@ Android Auto, and leaves out the rest. No account, no ads, no tracking.
 |---|---|
 | **Grid** | Feed icons, arranged by name or by hand. Pick a picture or symbol for a feed that has no icon. |
 | **Inbox** | New episodes wait here. A canceled or failed download stays, ready to restart where it stopped. |
-| **Queue** | Hold and drag to reorder. Group by podcast or date; it plays in the order shown. |
+| **Queue** | Hold and drag to reorder. Group by podcast or date, sort newest or oldest first; it plays in the order shown. |
 | **Auto-download** | Every episode, or only those that mention a host or phrase, with a live preview. |
 | **Playback** | 0.5× to 3×, sleep timer, skip intro and outro. Video keeps playing with the screen off. |
-| **Widget** | Colors, opacity, text size, buttons and queue, set for each widget. |
+| **Gestures** | Swipe actions you choose, pull to refresh, swipe the player down and the mini player up. |
+| **Themes** | Nine choices, each light and dark, plus pure black. |
+| **Widget** | Transparency, colors, text size, buttons and queue, set for each widget. |
 | **Car** | Browse, search and voice in Android Auto. |
 | **Yours** | OPML in and out, saved episodes, logins for private feeds. |
 

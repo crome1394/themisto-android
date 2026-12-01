@@ -1,11 +1,13 @@
 # Widget
 
-Add it from Settings, Add widget to home screen, or from the home screen's own widget list. To change
-it later, hold it and tap the pencil. On Android 11 and older, remove it and add it again.
+Add it from Settings, Add widget to home screen, or from the home screen's own widget list. Placing it
+from the home screen's list opens its options. Change them any time in Settings, Customize widget.
 
 | Option | Choices |
 |---|---|
-| Background | System colors, light, dark or black, with 0 to 100% opacity |
+| Transparency | 0 to 100% |
+| Background | System colors, light, dark, black or the app's theme |
+| Text and buttons | Match the background, white or black. Pick white or black when it's see-through |
 | Text size | 11 to 20 |
 | Show | Icon, episode, podcast, inbox count, progress, queue |
 | Buttons | Skip back, skip forward, next in queue, speed |

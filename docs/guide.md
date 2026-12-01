@@ -6,11 +6,19 @@
 |---|---|---|
 | Any list | Tap | Opens show notes |
 | Any list | Hold | Menu: stream, queue, save, mark played, share |
-| Inbox | Swipe right / left | Adds to queue / removes from inbox, with Undo |
+| Inbox, podcast page | Tap the round icon | Selects; act on several at once |
+| Inbox | Swipe right / left | Adds to queue / removes from inbox. Change in Settings |
+| Podcast page, search | Swipe right / left | Adds to queue / marks played. Change in Settings |
 | Queue | Hold and drag | Reorders. Hold and release opens the menu |
-| Queue | Swipe left | Removes, with Undo |
+| Queue | Swipe right / left | Plays / removes |
+| Downloads | Swipe right / left | Adds to queue / deletes or cancels |
 | Grid | Hold and drag | Rearranges. Hold and release opens the menu |
-| Any tab but Queue and Downloads | Pull down | Checks for new episodes |
+| Podcasts, Inbox | Pull down | Checks all podcasts |
+| Podcast page | Pull down | Checks that podcast |
+| Player, video | Swipe down | Collapses; playback goes on |
+| Mini player | Swipe up / down | Shows / hides controls. Tap opens the player |
+
+A swipe counts past 40% of the width; a quick flick does nothing. Undo is offered where something would be lost.
 
 ## Inbox
 
@@ -21,7 +29,8 @@ it, and puts an episode here if it wasn't. The red arrow restarts from where it 
 ## Queue
 
 Finished downloads join the queue (Settings can turn that off). Starting an episode adds it at the top.
-With grouping on, the queue plays group by group, as shown.
+The filter button groups (podcast or date) and sorts (my
+order, newest or oldest first). The queue always plays as shown. Dragging switches back to my order.
 
 ## Download or save
 
@@ -46,6 +55,11 @@ Open a podcast and tap the sliders icon.
 | Skip at the start, at the end | For intros and outros |
 
 To subscribe to a private feed, paste `https://user:password@host/feed`.
+
+## Themes
+
+Settings, Themes: system, light or dark, and a palette. Wallpaper follows your phone's colors (Android 12+).
+Pure black turns off pixels on OLED screens.
 
 ## Moving from AntennaPod
 

@@ -1,6 +1,6 @@
 # Architecture
 
-One Gradle module, Kotlin and Jetpack Compose, about 2,000 lines. Dependencies are limited to Media3
+One Gradle module, Kotlin and Jetpack Compose, about 3,000 lines. Dependencies are limited to Media3
 (playback, session, Android Auto), Room, WorkManager, OkHttp and Coil.
 
 ```
@@ -26,12 +26,15 @@ The database is the only shared state. Screens watch it, workers and the player 
 | Decision | Reason |
 |---|---|
 | The player holds one episode; the queue is read from the database when it ends | Reordering never has to be mirrored into the player |
-| A grouped queue is one pure function, `Group.order`, used by the screen, widget, car and "next" | It always plays in the order shown |
+| Grouping and sorting are one pure function, `Group.order`, used by the screen, widget, car and "next" | It always plays in the order shown |
 | Every feed has one icon file on the phone | The grid, widget, notification and car draw without network; the car can only load `content://` art |
 | Headset and wheel "next" skip within the episode | A stray press never drops an episode |
 | Video decoding stops when no video surface is visible | Screen-off video costs about what audio does |
 | Show notes sit in their own table | Lists never load them |
 | Widgets use plain RemoteViews and redraw on change, or every 15 s while playing | No polling, no service |
+| Palettes are mixed from a few colors, with a contrast test over all of them | Every theme stays readable |
+| The player is drawn over the screen it came from | Swiping it down reveals the app, not a blank |
+| Marking played by swipe deletes the file only after Undo expires | Undo can always restore it |
 | Swipes need 40% of the width and ignore flicks | Scrolling never triggers one |
 
 ## Downloads
