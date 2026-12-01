@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -71,7 +73,7 @@ fun PodcastsScreen(nav: Nav) {
                     val mine = held == id
                     var menu by remember { mutableStateOf(false) }
                     ElevatedCard(Modifier.zIndex(if (mine) 1f else 0f).graphicsLayer { if (mine) { translationX = off.x; translationY = off.y; scaleX = 1.05f; scaleY = 1.05f } }.let { if (mine) it else it.animateItem() }) {
-                        Box(Modifier.clickable(onClickLabel = t.f.title) { nav.go("feed/$id") }.pointerInput(id) {
+                        Box(Modifier.semantics { contentDescription = t.f.title }.clickable(onClickLabel = "Open") { nav.go("feed/$id") }.pointerInput(id) {
                             var moved = 0f
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { held = id; off = Offset.Zero; moved = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
@@ -140,7 +142,7 @@ fun IconDialog(f: Feed, close: () -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SYMBOLS.forEach { s ->
                     Box(Modifier.size(44.dp).clip(MaterialTheme.shapes.small).background(Color(color)).clickable { scope.launch { App.it.repo.setArt(f.id, Art.symbol(s, color), ArtKind.CUSTOM) }; close() }, Alignment.Center) {
-                        Icon(s, s.name.substringAfter('.'), tint = Color.White)
+                        Icon(s, s.name.substringAfterLast('.'), tint = Color.White)
                     }
                 }
             }
