@@ -51,7 +51,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         val got = fetch(url, "", "") ?: throw IOException("The server sent nothing")
         val title = got.feed.title.ifEmpty { url.toHttpUrl().host }
         val id = db.withTransaction {
-            val id = feeds.insert(Feed(url = url, title = title))
+            val id = feeds.insert(Feed(url = url, title = title, sort = feeds.lastSort() + 1))
             store(id, got, first = true)
             id
         }
@@ -70,7 +70,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         refreshing.value = true
         try {
             val gate = Semaphore(4)
-            coroutineScope { feeds.all().map { f -> async { gate.withPermit { refresh(f) } } }.awaitAll() }.flatten()
+            coroutineScope { feeds.all(prefs.gridByName.value).map { f -> async { gate.withPermit { refresh(f) } } }.awaitAll() }.flatten()
         } finally { refreshing.value = false }
     }
 
@@ -156,7 +156,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     }
 
     suspend fun exportOpml(uri: Uri) = withContext(Dispatchers.IO) {
-        c.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Opml.write(feeds.all()).toByteArray()) }
+        c.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Opml.write(feeds.all(prefs.gridByName.value)).toByteArray()) }
     }
 
     // ---- Icons

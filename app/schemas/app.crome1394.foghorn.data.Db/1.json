@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "a2b43f8ba37082c59a03c27f1cf08384",
+    "identityHash": "a6886663c6cbd92c841422eb0004bfc4",
     "entities": [
       {
         "tableName": "Feed",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `url` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT NOT NULL, `description` TEXT NOT NULL, `link` TEXT NOT NULL, `imageUrl` TEXT NOT NULL, `artKind` INTEGER NOT NULL, `artVersion` INTEGER NOT NULL, `etag` TEXT NOT NULL, `lastModified` TEXT NOT NULL, `lastRefresh` INTEGER NOT NULL, `error` TEXT NOT NULL, `autoMode` INTEGER NOT NULL, `autoInclude` TEXT NOT NULL, `autoExclude` TEXT NOT NULL, `autoWhere` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `url` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT NOT NULL, `description` TEXT NOT NULL, `link` TEXT NOT NULL, `imageUrl` TEXT NOT NULL, `artKind` INTEGER NOT NULL, `artVersion` INTEGER NOT NULL, `etag` TEXT NOT NULL, `lastModified` TEXT NOT NULL, `lastRefresh` INTEGER NOT NULL, `error` TEXT NOT NULL, `sort` INTEGER NOT NULL, `autoMode` INTEGER NOT NULL, `autoInclude` TEXT NOT NULL, `autoExclude` TEXT NOT NULL, `autoWhere` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -84,6 +84,12 @@
             "fieldPath": "error",
             "columnName": "error",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sort",
+            "columnName": "sort",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -384,7 +390,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a2b43f8ba37082c59a03c27f1cf08384')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a6886663c6cbd92c841422eb0004bfc4')"
     ]
   }
 }

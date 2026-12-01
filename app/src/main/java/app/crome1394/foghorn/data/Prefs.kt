@@ -29,6 +29,7 @@ class Prefs(c: Context) {
     }
 
     val columns = P("columns", 3)
+    val gridByName = P("gridByName", true)
     val showTitles = P("showTitles", false)
     val refreshHours = P("refreshHours", 4)
     val notifyNew = P("notifyNew", true)

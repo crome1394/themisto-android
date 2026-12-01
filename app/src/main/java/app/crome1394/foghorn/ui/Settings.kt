@@ -28,6 +28,7 @@ fun SettingsScreen(nav: Nav) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Section("Podcasts grid") {
                 Choice("Columns", p.columns, listOf(2, 3, 4, 5).map { it to "$it" })
+                Choice("Order", p.gridByName, listOf(true to "By name", false to "My order"))
                 Toggle("Show names under icons", p.showTitles)
             }
             Section("Updates") {

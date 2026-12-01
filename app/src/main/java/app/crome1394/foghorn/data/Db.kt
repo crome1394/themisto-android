@@ -24,6 +24,7 @@ data class Feed(
     val lastModified: String = "",
     val lastRefresh: Long = 0,
     val error: String = "",
+    val sort: Int = 0,
     val autoMode: Int = Auto.OFF,
     val autoInclude: String = "",
     val autoExclude: String = "",
@@ -80,12 +81,16 @@ private const val ROW = """SELECT e.*, f.title AS feedTitle, f.artVersion AS art
 
 @Dao
 interface FeedDao {
-    @Query("SELECT f.*, (SELECT COUNT(*) FROM Episode e WHERE e.feedId = f.id AND e.inbox = 1) AS fresh FROM Feed f ORDER BY f.title COLLATE NOCASE")
-    fun tiles(): Flow<List<FeedTile>>
-    @Query("SELECT * FROM Feed ORDER BY title COLLATE NOCASE") suspend fun all(): List<Feed>
+    @Query("SELECT f.*, (SELECT COUNT(*) FROM Episode e WHERE e.feedId = f.id AND e.inbox = 1) AS fresh FROM Feed f ORDER BY CASE WHEN :byName THEN 0 ELSE f.sort END, f.title COLLATE NOCASE")
+    fun tiles(byName: Boolean): Flow<List<FeedTile>>
+    @Query("SELECT * FROM Feed ORDER BY CASE WHEN :byName THEN 0 ELSE sort END, title COLLATE NOCASE") suspend fun all(byName: Boolean): List<Feed>
     @Query("SELECT * FROM Feed WHERE id = :id") fun watch(id: Long): Flow<Feed?>
     @Query("SELECT * FROM Feed WHERE id = :id") suspend fun get(id: Long): Feed?
     @Query("SELECT * FROM Feed WHERE url = :url") suspend fun byUrl(url: String): Feed?
+    @Query("SELECT COALESCE(MAX(sort), 0) FROM Feed") suspend fun lastSort(): Int
+    @Query("UPDATE Feed SET sort = :sort WHERE id = :id") suspend fun sort(id: Long, sort: Int)
+    @Transaction
+    suspend fun reorder(ids: List<Long>) = ids.forEachIndexed { i, id -> sort(id, i + 1) }
     @Insert suspend fun insert(f: Feed): Long
     @Query("DELETE FROM Feed WHERE id = :id") suspend fun delete(id: Long)
     @Query("UPDATE Feed SET title=:title, author=:author, description=:description, link=:link, imageUrl=:image, etag=:etag, lastModified=:lm, lastRefresh=:now, error='' WHERE id=:id")

@@ -5,7 +5,15 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -31,11 +39,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.crome1394.foghorn.App
 import app.crome1394.foghorn.data.*
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
 fun PodcastsScreen(nav: Nav) {
-    val feeds by remember { App.it.repo.feeds.tiles() }.collectAsStateWithLifecycle(null)
+    val byName by App.it.prefs.gridByName.flow.collectAsState()
+    val feeds by remember(byName) { App.it.repo.feeds.tiles(byName) }.collectAsStateWithLifecycle(null)
+    val list = remember { mutableStateListOf<FeedTile>() }
+    var held by remember { mutableStateOf<Long?>(null) }
+    var off by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(feeds, held) { if (held == null) feeds?.let { list.clear(); list.addAll(it) } }
+    val state = rememberLazyGridState()
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val cols by App.it.prefs.columns.flow.collectAsState()
     val titles by App.it.prefs.showTitles.flow.collectAsState()
     var icon by remember { mutableStateOf<Feed?>(null) }
@@ -47,15 +64,48 @@ fun PodcastsScreen(nav: Nav) {
         Refreshable {
             val l = feeds
             if (l != null && l.isEmpty()) Empty(Icons.Default.Podcasts, "No podcasts yet", "Search, paste a feed address, or import an OPML file from another app.") { Button({ nav.go("add") }) { Text("Add podcast") } }
-            else LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(l.orEmpty(), key = { it.f.id }) { t ->
-                    Column(Modifier.animateItem()) {
-                        Box(Modifier.clip(MaterialTheme.shapes.medium).combinedClickable(onLongClick = { icon = t.f }, onLongClickLabel = "Change icon", onClickLabel = t.f.title) { nav.go("feed/${t.f.id}") }) {
-                            FeedArt(t.f.id, t.f.artVersion, Modifier.fillMaxWidth().aspectRatio(1f), 12)
+            else LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), state, contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(list, key = { it.f.id }) { t ->
+                    val id = t.f.id
+                    val mine = held == id
+                    var menu by remember { mutableStateOf(false) }
+                    ElevatedCard(Modifier.zIndex(if (mine) 1f else 0f).graphicsLayer { if (mine) { translationX = off.x; translationY = off.y; scaleX = 1.05f; scaleY = 1.05f } }.let { if (mine) it else it.animateItem() }) {
+                        Box(Modifier.clickable(onClickLabel = t.f.title) { nav.go("feed/$id") }.pointerInput(id) {
+                            var moved = 0f
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { held = id; off = Offset.Zero; moved = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                onDragEnd = {
+                                    if (moved < 12.dp.toPx()) { held = null; off = Offset.Zero; menu = true }
+                                    else {
+                                        val order = list.map { it.f.id }
+                                        scope.launch { App.it.repo.feeds.reorder(order); App.it.prefs.gridByName.value = false; delay(80); held = null; off = Offset.Zero }
+                                    }
+                                },
+                                onDragCancel = { held = null; off = Offset.Zero },
+                            ) { ch, d ->
+                                ch.consume(); off += d; moved = maxOf(moved, off.getDistance())
+                                val vis = state.layoutInfo.visibleItemsInfo
+                                val me = vis.firstOrNull { it.key == id } ?: return@detectDragGesturesAfterLongPress
+                                val x = me.offset.x + off.x + me.size.width / 2; val y = me.offset.y + off.y + me.size.height / 2
+                                val over = vis.firstOrNull { it.key != id && x > it.offset.x && x < it.offset.x + it.size.width && y > it.offset.y && y < it.offset.y + it.size.height } ?: return@detectDragGesturesAfterLongPress
+                                val from = list.indexOfFirst { it.f.id == id }; val to = list.indexOfFirst { it.f.id == over.key }
+                                if (from >= 0 && to >= 0) {
+                                    list.add(to, list.removeAt(from))
+                                    off += Offset((me.offset.x - over.offset.x).toFloat(), (me.offset.y - over.offset.y).toFloat())
+                                    moved = Float.MAX_VALUE
+                                }
+                            }
+                        }) {
+                            DropdownMenu(menu, { menu = false }) {
+                                DropdownMenuItem({ Text("Change icon") }, { menu = false; icon = t.f })
+                                DropdownMenuItem({ Text("Auto-download") }, { menu = false; nav.go("auto/$id") })
+                                DropdownMenuItem({ Text("Update now") }, { menu = false; App.it.scope.launch { App.it.repo.refresh(t.f) } })
+                            }
+                            FeedArt(t.f.id, t.f.artVersion, Modifier.fillMaxWidth().aspectRatio(1f), 0)
                             if (t.fresh > 0) Badge(Modifier.align(Alignment.TopEnd).padding(6.dp), containerColor = MaterialTheme.colorScheme.primary) { Text("${t.fresh}") }
                             if (t.f.error.isNotEmpty()) Icon(Icons.Default.Warning, "Last update failed", Modifier.align(Alignment.BottomEnd).padding(6.dp).size(20.dp), tint = MaterialTheme.colorScheme.error)
                         }
-                        if (titles) Text(t.f.title, Modifier.fillMaxWidth().padding(top = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                        if (titles) Text(t.f.title, Modifier.fillMaxWidth().padding(6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -107,7 +157,7 @@ fun AddScreen(nav: Nav) {
     var error by remember { mutableStateOf("") }
     var noArt by remember { mutableStateOf<Feed?>(null) }
     val scope = rememberCoroutineScope()
-    val feeds by remember { App.it.repo.feeds.tiles() }.collectAsStateWithLifecycle(emptyList())
+    val feeds by remember { App.it.repo.feeds.tiles(true) }.collectAsStateWithLifecycle(emptyList())
     val isUrl = q.contains("://") || (q.contains('.') && !q.trim().contains(' '))
 
     fun run(f: suspend () -> Unit) { if (busy) return; scope.launch { busy = true; error = ""; try { f() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = e.message ?: "Something went wrong" }; busy = false } }
