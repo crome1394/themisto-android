@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -52,6 +53,57 @@ class Nav {
     fun go(r: String) { if (stack.lastOrNull() != r) stack.add(r) }
     fun back() { stack.removeLastOrNull() }
     companion object { val TABS = listOf("podcasts", "inbox", "queue", "downloads") }
+}
+
+val CardShape = RoundedCornerShape(20.dp)
+
+@Composable
+fun Bar(title: @Composable () -> Unit, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}) =
+    TopAppBar(title, navigationIcon = navigationIcon, actions = actions, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent))
+
+/** The top of a tab: a search pill, then the tab's name with its own buttons. */
+@Composable
+fun TabHeader(nav: Nav, title: String, sub: String?, actions: @Composable RowScope.() -> Unit) = Column(Modifier.statusBarsPadding()) {
+    Surface({ nav.go("search") }, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Row(Modifier.padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Search podcasts", Modifier.weight(1f).padding(start = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconButton({ nav.go("settings") }) { Icon(Icons.Default.Settings, "Settings") }
+        }
+    }
+    Row(Modifier.padding(start = 20.dp, end = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(sub.orEmpty(), Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        actions()
+    }
+}
+
+/** Episodes picked by tapping their icons. */
+class Selection {
+    val ids = mutableStateListOf<Long>()
+    fun toggle(id: Long) { if (!ids.remove(id)) ids.add(id) }
+}
+
+@Composable
+fun rememberSelection(): Selection {
+    val s = remember { Selection() }
+    androidx.activity.compose.BackHandler(s.ids.isNotEmpty()) { s.ids.clear() }
+    return s
+}
+
+@Composable
+fun SelectionBar(s: Selection, rows: List<Row>) {
+    val repo = App.it.repo
+    // Only what's still listed, in the order shown.
+    val ids = rows.map { it.e.id }.filter { it in s.ids }
+    fun each(f: suspend (Long) -> Unit) { s.ids.clear(); App.it.scope.launch { ids.forEach { f(it) } } }
+    Bar({ Text("${ids.size} selected") }, { IconButton({ s.ids.clear() }) { Icon(Icons.Default.Close, "Clear selection") } }) {
+        IconButton({ if (ids.size == rows.size) s.ids.clear() else { s.ids.clear(); s.ids.addAll(rows.map { it.e.id }) } }) { Icon(Icons.Default.SelectAll, "Select all") }
+        IconButton({ each { repo.enqueue(it) } }) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to queue") }
+        IconButton({ each { repo.download(it) } }) { Icon(Icons.Default.Download, "Download") }
+        IconButton({ each { repo.markPlayed(it, true) } }) { Icon(Icons.Default.DoneAll, "Mark played") }
+        IconButton({ each { repo.episodes.setInbox(it, false) } }) { Icon(Icons.Default.Check, "Remove from inbox") }
+    }
 }
 
 val LocalSnack = staticCompositionLocalOf { SnackbarHostState() }
@@ -112,7 +164,7 @@ fun Swipeable(right: Swipe?, left: Swipe?, content: @Composable () -> Unit) {
         if (now != armed) { armed = now; if (now) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
         scope.launch { x.snapTo(to) }
     }
-    Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).onSizeChanged { w = it.width.coerceAtLeast(1) }.draggable(drag, Orientation.Horizontal, onDragStopped = {
+    Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp).onSizeChanged { w = it.width.coerceAtLeast(1) }.draggable(drag, Orientation.Horizontal, onDragStopped = {
         val s = if (x.value > 0) right else left
         val go = armed
         armed = false
@@ -123,7 +175,7 @@ fun Swipeable(right: Swipe?, left: Swipe?, content: @Composable () -> Unit) {
         if (s != null) {
             val cs = MaterialTheme.colorScheme
             Row(
-                Modifier.matchParentSize().clip(MaterialTheme.shapes.medium).background(if (armed) cs.primaryContainer else cs.surfaceVariant).padding(horizontal = 20.dp),
+                Modifier.matchParentSize().clip(CardShape).background(if (armed) cs.primaryContainer else cs.surfaceVariant).padding(horizontal = 20.dp),
                 if (x.value > 0) Arrangement.Start else Arrangement.End, Alignment.CenterVertically,
             ) { Icon(s.icon, null); Spacer(Modifier.width(8.dp)); Text(s.label) }
         }
@@ -144,28 +196,42 @@ fun SwipeDown(close: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, showHost: Boolean = false, drag: ((openMenu: () -> Unit) -> Modifier)? = null) {
+fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, showHost: Boolean = false, sel: Selection? = null, drag: ((openMenu: () -> Unit) -> Modifier)? = null) {
     val scope = App.it.scope
     val repo = App.it.repo
     var menu by remember { mutableStateOf(false) }
     val now by Now.state.collectAsState()
-    ElevatedCard(Modifier.fillMaxWidth()) {
+    val picked = sel != null && r.e.id in sel.ids
+    val cs = MaterialTheme.colorScheme
+    Card(Modifier.fillMaxWidth(), shape = CardShape, colors = CardDefaults.cardColors(
+        containerColor = if (picked) cs.secondaryContainer else if (r.e.played) cs.surfaceContainerLow else cs.surface, contentColor = cs.onSurface)) {
         Box {
+            val click = { if (sel != null && sel.ids.isNotEmpty()) sel.toggle(r.e.id) else nav.go("episode/${r.e.id}") }
             Row(
                 Modifier.fillMaxWidth()
                     // Inside the clickable, so a finished drag uses up the release before it counts as a tap.
-                    .let { m -> if (drag == null) m.combinedClickable(onLongClick = { menu = true }, onLongClickLabel = "More") { nav.go("episode/${r.e.id}") }
-                        else m.clickable { nav.go("episode/${r.e.id}") }.then(drag { menu = true }) }
-                    
-                    .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                    .let { m -> if (drag == null) m.combinedClickable(onLongClick = { menu = true }, onLongClickLabel = "More", onClick = click)
+                        else m.clickable(onClick = click).then(drag { menu = true }) }
+                    .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FeedArt(r.e.feedId, r.artVersion, Modifier.size(52.dp))
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp).alpha(if (r.e.played) 0.5f else 1f)) {
-                    Text(r.e.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (r.e.inbox) FontWeight.SemiBold else FontWeight.Normal)
-                    Text(meta(r, showFeed, showHost), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    status(r)?.let { (t, bad) -> Text(t, style = MaterialTheme.typography.labelMedium, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+                Box(if (sel != null) Modifier.clip(CircleShape).clickable(onClickLabel = "Select") { sel.toggle(r.e.id) } else Modifier) {
+                    if (picked) Box(Modifier.size(48.dp).background(cs.primary, CircleShape), Alignment.Center) { Icon(Icons.Default.Check, "Selected", tint = cs.onPrimary) }
+                    else FeedArt(r.e.feedId, r.artVersion, Modifier.size(48.dp), 24)
+                }
+                Column(Modifier.weight(1f).padding(start = 14.dp, end = 4.dp).alpha(if (r.e.played) 0.6f else 1f)) {
+                    val lead = if (showFeed) r.feedTitle else r.e.author.takeIf { showHost && it.isNotEmpty() }
+                    val weight = if (r.e.inbox) FontWeight.SemiBold else FontWeight.Normal
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(lead ?: r.e.title, Modifier.weight(1f), maxLines = if (lead == null) 2 else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge, fontWeight = weight)
+                        Row(Modifier.padding(start = 8.dp, top = 3.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                            Text(day(r.e.pubDate), style = MaterialTheme.typography.labelMedium, color = if (r.e.inbox) cs.primary else cs.onSurfaceVariant)
+                            if (r.e.inbox) Box(Modifier.size(8.dp).background(cs.primary, CircleShape))
+                        }
+                    }
+                    if (lead != null) Text(r.e.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, fontWeight = weight, color = if (r.e.inbox) cs.onSurface else cs.onSurfaceVariant)
+                    meta(r).takeIf { it.isNotEmpty() }?.let { Text(it, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+                    status(r)?.let { (t, bad) -> Text(t, style = MaterialTheme.typography.labelMedium, color = if (bad) cs.error else cs.primary) }
                     if (r.e.positionMs > 0 && r.e.durationMs > 0)
                         LinearProgressIndicator({ (r.e.positionMs.toFloat() / r.e.durationMs).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(top = 6.dp).height(3.dp), drawStopIndicator = {})
                 }
@@ -197,13 +263,11 @@ fun share(c: android.content.Context, r: Row) {
     c.startActivity(Intent.createChooser(i, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-private fun meta(r: Row, feed: Boolean, host: Boolean): String {
-    val left = r.e.durationMs - r.e.positionMs
-    return listOfNotNull(
-        r.feedTitle.takeIf { feed }, r.e.author.takeIf { host && it.isNotEmpty() }, day(r.e.pubDate), "Video".takeIf { r.e.video }, "Saved".takeIf { r.e.saved },
-        when { r.e.durationMs <= 0 -> null; r.e.positionMs > 0 -> length(left) + " left"; else -> length(r.e.durationMs) },
-    ).joinToString(" · ")
-}
+private fun meta(r: Row) = listOfNotNull(
+    "Video".takeIf { r.e.video },
+    when { r.e.durationMs <= 0 -> null; r.e.positionMs > 0 -> length(r.e.durationMs - r.e.positionMs) + " left"; else -> length(r.e.durationMs) },
+    "Saved".takeIf { r.e.saved },
+).joinToString(" · ")
 
 fun status(r: Row): Pair<String, Boolean>? = when (r.e.dlState) {
     Dl.WAITING -> (if (App.it.prefs.mobileDownloads.value) "Waiting to download" else "Waiting for Wi-Fi or a free slot") to false

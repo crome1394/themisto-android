@@ -224,7 +224,7 @@ fun EpisodeScreen(nav: Nav, id: Long) {
         if (uri != null) scope.launch { runCatching { App.it.repo.exportFile(id, uri) }.onSuccess { snack.showSnackbar("File saved") }.onFailure { snack.showSnackbar("Couldn't save the file: ${it.message}") } }
     }
     Column {
-        TopAppBar({}, navigationIcon = { BackButton(nav) }, actions = {
+        Bar({}, navigationIcon = { BackButton(nav) }, actions = {
             if (r.e.dlState == Dl.DONE) IconButton({ export.launch(r.e.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "").take(80) + "." + r.e.dlFile.substringAfterLast('.')) }) { Icon(Icons.Default.SaveAlt, "Save file to phone") }
             IconButton({ scope.launch { App.it.repo.episodes.setSaved(id, !r.e.saved) } }) { Icon(if (r.e.saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, if (r.e.saved) "Remove from saved" else "Save") }
             IconButton({ share(c, r) }) { Icon(Icons.Default.Share, "Share") } })

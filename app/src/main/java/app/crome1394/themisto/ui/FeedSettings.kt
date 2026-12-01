@@ -42,7 +42,7 @@ fun FeedSettingsScreen(nav: Nav, id: Long) {
     fun tryIt(block: suspend () -> Unit) { scope.launch { try { block() } catch (e: Exception) { snack.showSnackbar(e.message ?: "That didn't work") } } }
 
     Column {
-        TopAppBar({ Text(f.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(nav) })
+        Bar({ Text(f.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(nav) })
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Section("Feed") {
                 Item("Name", f.title) { edit = "name" }

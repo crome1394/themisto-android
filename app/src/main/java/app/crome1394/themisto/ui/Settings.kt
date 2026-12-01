@@ -32,7 +32,7 @@ fun SettingsScreen(nav: Nav) {
         if (uri != null) scope.launch { runCatching { App.it.repo.exportOpml(uri) }.onSuccess { snack.showSnackbar("Exported") }.onFailure { snack.showSnackbar("Export failed: ${it.message}") } }
     }
     Column {
-        TopAppBar({ Text("Settings") }, navigationIcon = { BackButton(nav) })
+        Bar({ Text("Settings") }, navigationIcon = { BackButton(nav) })
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Section("Appearance") {
                 ListItem({ Text("Themes") }, Modifier.clickable { nav.go("themes") }, supportingContent = { Text("Colors, light and dark") }, colors = clear)
@@ -86,7 +86,7 @@ fun Head(t: String) = Text(t, Modifier.padding(16.dp, 20.dp, 16.dp, 4.dp), color
 @Composable
 fun Section(t: String, content: @Composable ColumnScope.() -> Unit) {
     Head(t)
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp), content = content)
+    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp), shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), content = content)
 }
 
 private val clear @Composable get() = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)

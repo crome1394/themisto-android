@@ -61,10 +61,12 @@ fun Root(nav: Nav) {
             modifier = if (player) Modifier.clearAndSetSemantics {} else Modifier,
             snackbarHost = { SnackbarHost(snack) },
             contentWindowInsets = WindowInsets(0),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            floatingActionButton = { if (top == null && nav.tab == 0) AddButton(nav) },
             bottomBar = {
                 Column {
                     MiniPlayer(nav)
-                    if (top == null) Tabs(nav) else Spacer(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding())
+                    if (top == null) Tabs(nav) else Spacer(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding())
                 }
             },
         ) { pad ->
@@ -100,6 +102,11 @@ private fun Tabs(nav: Nav) {
 }
 
 @Composable
+private fun AddButton(nav: Nav) = ExtendedFloatingActionButton({ nav.go("add") }, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+    Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Add podcast")
+}
+
+@Composable
 private fun MiniPlayer(nav: Nav) {
     val now by Now.state.collectAsStateWithLifecycle()
     if (now.id == 0L) return
@@ -109,17 +116,18 @@ private fun MiniPlayer(nav: Nav) {
     var dragged by remember { mutableFloatStateOf(0f) }
     val need = with(LocalDensity.current) { 28.dp.toPx() }
     val drag = rememberDraggableState { d -> dragged += d; if (dragged < -need) open = true else if (dragged > need) open = false }
-    Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).draggable(drag, Orientation.Vertical, onDragStarted = { dragged = 0f })
-        .semantics { customActions = listOf(CustomAccessibilityAction(if (open) "Hide controls" else "Show controls") { open = !open; true }) }) {
+    Card(Modifier.padding(horizontal = 8.dp, vertical = 6.dp).draggable(drag, Orientation.Vertical, onDragStarted = { dragged = 0f })
+        .semantics { customActions = listOf(CustomAccessibilityAction(if (open) "Hide controls" else "Show controls") { open = !open; true }) },
+        shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)) {
         Column {
             Box(Modifier.fillMaxWidth().padding(top = 5.dp), Alignment.Center) {
-                Box(Modifier.size(32.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
+                Box(Modifier.size(32.dp, 4.dp).background(LocalContentColor.current.copy(alpha = 0.35f), CircleShape))
             }
             Row(Modifier.clickable(onClickLabel = "Open player") { nav.go("player") }.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                FeedArt(r.e.feedId, r.artVersion, Modifier.size(44.dp), 8)
+                FeedArt(r.e.feedId, r.artVersion, Modifier.size(44.dp), 22)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(r.e.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(r.feedTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(r.feedTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 }
                 IconButton({ App.it.link.toggle(r.e.id) }) { Icon(if (now.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (now.playing) "Pause" else "Play") }
             }
@@ -154,15 +162,15 @@ fun BackButton(nav: Nav) = IconButton({ nav.back() }) { Icon(Icons.AutoMirrored.
 private fun InboxScreen(nav: Nav) {
     val rows by remember { App.it.repo.episodes.inbox() }.collectAsStateWithLifecycle(null)
     var ask by remember { mutableStateOf(false) }
+    val sel = rememberSelection()
     val mode by App.it.prefs.inboxGroup.flow.collectAsState()
     val sort by App.it.prefs.inboxSort.flow.collectAsState()
     val groups = remember(rows, mode, sort) { Group.of(rows.orEmpty(), mode, sort) }
     Column {
-        TopAppBar({ Text("Inbox") }, actions = {
-            SearchButton(nav)
+        if (sel.ids.isNotEmpty()) SelectionBar(sel, rows.orEmpty()) else TabHeader(nav, "Inbox", rows?.size?.takeIf { it > 0 }?.let { "$it new" }) {
             ArrangeButton(App.it.prefs.inboxGroup, App.it.prefs.inboxSort, listOf(Sort.NEWEST, Sort.OLDEST))
             if (!rows.isNullOrEmpty()) IconButton({ ask = true }) { Icon(Icons.Default.DoneAll, "Clear inbox") }
-        })
+        }
         Refreshable {
             val l = rows
             if (l != null && l.isEmpty()) Empty(Icons.Default.Inbox, "Inbox is empty", "New episodes land here until you play, queue or download them. Pull down to check your feeds.")
@@ -171,7 +179,7 @@ private fun InboxScreen(nav: Nav) {
                     if (mode != Group.NONE) item("head:$name") { GroupHead(name, group.size) }
                     items(group, key = { it.e.id }) { r ->
                     val right = swipeFor(App.it.prefs.inboxRight, r); val left = swipeFor(App.it.prefs.inboxLeft, r)
-                    Box(Modifier.animateItem()) { Swipeable(right, left) { EpisodeRow(r, nav) } }
+                    Box(Modifier.animateItem()) { Swipeable(right, left) { EpisodeRow(r, nav, sel = sel) } }
                     }
                 }
             }
@@ -187,12 +195,7 @@ private fun DownloadsScreen(nav: Nav) {
     var saved by rememberSaveable { mutableStateOf(false) }
     val rows by remember(saved) { if (saved) App.it.repo.episodes.saved() else App.it.repo.episodes.downloads() }.collectAsStateWithLifecycle(null)
     Column {
-        TopAppBar({
-            Column {
-                Text("Downloads")
-                rows?.takeIf { it.isNotEmpty() }?.let { Text("${it.size} episodes, ${size(it.sumOf { r -> r.e.dlBytes })}", style = MaterialTheme.typography.bodySmall) }
-            }
-        })
+        TabHeader(nav, "Downloads", rows?.takeIf { it.isNotEmpty() }?.let { "${it.size} episodes, ${size(it.sumOf { r -> r.e.dlBytes })}" }) {}
         Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
             FilterChip(!saved, { saved = false }, { Text("Downloaded") })
             FilterChip(saved, { saved = true }, { Text("Saved") })
@@ -230,9 +233,7 @@ private fun QueueScreen(nav: Nav) {
     val scope = rememberCoroutineScope()
     Column {
         val left = list.sumOf { (it.e.durationMs - it.e.positionMs).coerceAtLeast(0) }
-        TopAppBar({
-            Column { Text("Queue"); if (list.isNotEmpty()) Text("${list.size} episodes, ${length(left)} left", style = MaterialTheme.typography.bodySmall) }
-        }, actions = { SearchButton(nav); ArrangeButton(App.it.prefs.queueGroup, App.it.prefs.queueSort, listOf(Sort.MANUAL, Sort.NEWEST, Sort.OLDEST)) })
+        TabHeader(nav, "Queue", if (list.isNotEmpty()) "${list.size} episodes, ${length(left)} left" else null) { ArrangeButton(App.it.prefs.queueGroup, App.it.prefs.queueSort, listOf(Sort.MANUAL, Sort.NEWEST, Sort.OLDEST)) }
         if (rows?.isEmpty() == true) Empty(Icons.AutoMirrored.Filled.QueueMusic, "Queue is empty", "Swipe an inbox episode to the right to add it here. Hold an episode and drag to change the order.")
         else LazyColumn(Modifier.fillMaxSize(), state) {
             for ((name, group) in groups) {

@@ -20,9 +20,6 @@ import app.crome1394.themisto.App
 import app.crome1394.themisto.data.Row
 import kotlinx.coroutines.delay
 
-@Composable
-fun SearchButton(nav: Nav) = IconButton({ nav.go("search") }) { Icon(Icons.Default.Search, "Search") }
-
 /** Searches podcasts and episodes already on the phone, with a way on to the directory. */
 @Composable
 fun SearchScreen(nav: Nav) {
@@ -38,7 +35,7 @@ fun SearchScreen(nav: Nav) {
         App.it.repo.episodes.find("%" + t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%").collect { hits = it }
     }
     Column {
-        TopAppBar({
+        Bar({
             TextField(q, { q = it }, Modifier.fillMaxWidth().focusRequester(focus), placeholder = { Text("Podcasts and episodes") }, singleLine = true,
                 trailingIcon = { if (q.isNotEmpty()) IconButton({ q = "" }) { Icon(Icons.Default.Close, "Clear") } },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search))

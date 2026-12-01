@@ -134,7 +134,7 @@ fun ThemesScreen(nav: Nav) {
     val black by p.black.flow.collectAsState()
     val dark = isDark()
     Column {
-        TopAppBar({ Text("Themes") }, navigationIcon = { BackButton(nav) })
+        Bar({ Text("Themes") }, navigationIcon = { BackButton(nav) })
         LazyVerticalGrid(GridCells.Adaptive(150.dp), contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {

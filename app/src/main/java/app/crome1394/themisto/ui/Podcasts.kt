@@ -60,15 +60,11 @@ fun PodcastsScreen(nav: Nav) {
     val titles by App.it.prefs.showTitles.flow.collectAsState()
     var icon by remember { mutableStateOf<Feed?>(null) }
     Column {
-        TopAppBar({ Text("Themisto") }, actions = {
-            SearchButton(nav)
-            IconButton({ nav.go("add") }) { Icon(Icons.Default.Add, "Add podcast") }
-            IconButton({ nav.go("settings") }) { Icon(Icons.Default.Settings, "Settings") }
-        })
+        TabHeader(nav, "Podcasts", null) {}
         Refreshable {
             val l = feeds
             if (l != null && l.isEmpty()) Empty(Icons.Default.Podcasts, "No podcasts yet", "Search, paste a feed address, or import an OPML file from another app.") { Button({ nav.go("add") }) { Text("Add podcast") } }
-            else LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), state, contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            else LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), state, contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 96.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(list, key = { it.f.id }) { t ->
                     val id = t.f.id
                     val mine = held == id
@@ -176,7 +172,7 @@ fun AddScreen(nav: Nav) {
         if (uri != null) run { val (ok, bad) = App.it.repo.importOpml(uri); error = if (bad > 0) "Added $ok. $bad couldn't be loaded." else ""; if (bad == 0) nav.back() }
     }
     Column {
-        TopAppBar({ Text("Add podcast") }, navigationIcon = { BackButton(nav) })
+        Bar({ Text("Add podcast") }, navigationIcon = { BackButton(nav) })
         OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), label = { Text("Search, or paste a feed address") }, singleLine = true,
             trailingIcon = { IconButton({ submit() }) { Icon(if (isUrl) Icons.Default.Add else Icons.Default.Search, if (isUrl) "Add" else "Search") } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Search), keyboardActions = KeyboardActions { submit() })
@@ -211,12 +207,13 @@ fun FeedScreen(nav: Nav, id: Long) {
     var icon by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    val sel = rememberSelection()
     var askPlayed by remember { mutableStateOf(false) }
     val sort by App.it.prefs.feedSort.flow.collectAsState()
     val shown = remember(rows, hide, sort) { Sort.of(rows.filter { !hide || !it.e.played }, sort) }
     val f = feed ?: return
     Column {
-        TopAppBar({ Text(f.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(nav) }, actions = {
+        if (sel.ids.isNotEmpty()) SelectionBar(sel, rows) else Bar({ Text(f.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(nav) }, actions = {
             ArrangeButton(null, App.it.prefs.feedSort, listOf(Sort.NEWEST, Sort.OLDEST))
             IconButton({ nav.go("feedset/$id") }) { Icon(Icons.Default.Tune, "Podcast settings") }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
@@ -230,7 +227,7 @@ fun FeedScreen(nav: Nav, id: Long) {
         PullToRefreshBox(busy, { busy = true; App.it.scope.launch { try { App.it.repo.refresh(f) } finally { busy = false } } }, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize()) {
             item {
-                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) { Row(Modifier.padding(12.dp)) {
+                Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) { Row(Modifier.padding(12.dp)) {
                     FeedArt(f.id, f.artVersion, Modifier.size(96.dp).clickable(onClickLabel = "Change icon") { icon = true }, 14)
                     Column(Modifier.padding(start = 16.dp)) {
                         if (f.author.isNotEmpty()) Text(f.author, style = MaterialTheme.typography.titleSmall)
@@ -240,7 +237,7 @@ fun FeedScreen(nav: Nav, id: Long) {
                 AssistChip({ nav.go("auto/$id") }, { Text(autoText(f)) }, Modifier.padding(horizontal = 16.dp), leadingIcon = { Icon(Icons.Default.DownloadForOffline, null, Modifier.size(18.dp)) })
                 if (f.error.isNotEmpty()) Text("Last update failed: ${f.error}", Modifier.padding(16.dp, 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            items(shown, key = { it.e.id }) { r -> Swipeable(swipeFor(App.it.prefs.listRight, r), swipeFor(App.it.prefs.listLeft, r)) { EpisodeRow(r, nav, showFeed = false, showHost = hosts) } }
+            items(shown, key = { it.e.id }) { r -> Swipeable(swipeFor(App.it.prefs.listRight, r), swipeFor(App.it.prefs.listLeft, r)) { EpisodeRow(r, nav, showFeed = false, showHost = hosts, sel = sel) } }
         }
         }
     }
@@ -271,7 +268,7 @@ fun AutoScreen(nav: Nav, id: Long) {
     val hits = remember(rule, samples) { samples.map { it to rule.wants(it.title, it.author, it.html) } }
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            TopAppBar({ Text("Auto-download") }, navigationIcon = { BackButton(nav) })
+            Bar({ Text("Auto-download") }, navigationIcon = { BackButton(nav) })
             listOf(Auto.OFF to "Off", Auto.ALL to "Every new episode", Auto.MATCHING to "Only matching episodes").forEach { (m, t) ->
                 Row(Modifier.fillMaxWidth().clickable { set(feed.copy(autoMode = m)) }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { RadioButton(feed.autoMode == m, { set(feed.copy(autoMode = m)) }); Text(t) }
             }
