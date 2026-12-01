@@ -40,6 +40,7 @@ import app.crome1394.foghorn.play.Sleep
 import app.crome1394.foghorn.widget.PlayerWidget
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 @Composable
 fun PlayerScreen(nav: Nav) {
@@ -85,8 +86,8 @@ fun PlayerScreen(nav: Nav) {
             Text(r.feedTitle, Modifier.clickable { nav.go("feed/${r.e.feedId}") }.padding(4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             SeekBar(pos, dur.coerceAtLeast(r.e.durationMs)) { pos = it; m?.seekTo(it) }
             Transport(m, now.playing, r.e.id, 64)
+            SpeedRow(m)
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-                SpeedButton(m)
                 TextButton({ m?.sendCustomCommand(PlaybackService.NEXT, android.os.Bundle.EMPTY) }) { Icon(Icons.Default.SkipNext, null); Spacer(Modifier.width(6.dp)); Text("Next in queue") }
             }
         }
@@ -123,14 +124,17 @@ private fun Transport(m: MediaController?, playing: Boolean, id: Long, size: Int
 }
 
 @Composable
-private fun SpeedButton(m: MediaController?) {
+private fun SpeedRow(m: MediaController?) {
     val speed by App.it.prefs.speed.flow.collectAsState()
-    var open by remember { mutableStateOf(false) }
-    TextButton({ open = true }) { Icon(Icons.Default.Speed, "Speed"); Spacer(Modifier.width(6.dp)); Text(PlayerWidget.speedText(speed)) }
-    if (open) AlertDialog({ open = false }, title = { Text("Speed ${PlayerWidget.speedText(speed)}") }, text = {
-        Slider(speed, { v -> val s = Math.round(v * 20) / 20f; App.it.prefs.speed.value = s; m?.playbackParameters = PlaybackParameters(s) }, valueRange = 0.5f..3f)
-    }, confirmButton = { TextButton({ open = false }) { Text("Done") } },
-        dismissButton = { TextButton({ App.it.prefs.speed.value = 1f; m?.playbackParameters = PlaybackParameters(1f) }) { Text("Reset") } })
+    val scroll = rememberScrollState()
+    val i = PlaybackService.SPEEDS.indexOfFirst { abs(it - speed) < 0.01f }
+    // Keep the chosen speed in view.
+    LaunchedEffect(scroll.maxValue) { if (i >= 0) scroll.scrollTo(scroll.maxValue * i / (PlaybackService.SPEEDS.size - 1)) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll), Arrangement.spacedBy(8.dp)) {
+        PlaybackService.SPEEDS.forEach { v ->
+            FilterChip(abs(v - speed) < 0.01f, { App.it.prefs.speed.value = v; m?.playbackParameters = PlaybackParameters(v) }, { Text(PlayerWidget.speedText(v)) })
+        }
+    }
 }
 
 @Composable

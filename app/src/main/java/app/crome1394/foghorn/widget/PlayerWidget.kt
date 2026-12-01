@@ -152,7 +152,7 @@ class PlayerWidget : AppWidgetProvider() {
             return v
         }
 
-        fun speedText(f: Float) = "%.2f".format(f).trimEnd('0').trimEnd('.', ',') + "×"
+        fun speedText(f: Float) = "%.2f".format(f).removeSuffix("0") + "×"
         private fun show(v: RemoteViews, id: Int, on: Boolean) = v.setViewVisibility(id, if (on) View.VISIBLE else View.GONE)
         private fun action(c: Context, what: String, id: Long) = PendingIntent.getBroadcast(c, 0,
             Intent(c, WidgetAction::class.java).setAction("$what:$id"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

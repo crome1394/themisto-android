@@ -230,7 +230,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onCustomCommand(s: MediaSession, c: MediaSession.ControllerInfo, cmd: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
             when (cmd.customAction) {
                 NEXT.customAction -> skipToNext()
-                SPEED.customAction -> exo.setPlaybackSpeed(SPEEDS.firstOrNull { it > exo.playbackParameters.speed + 0.01f } ?: SPEEDS.first())
+                SPEED.customAction -> exo.setPlaybackSpeed(SPEEDS.firstOrNull { it > exo.playbackParameters.speed + 0.01f && it <= 2f } ?: 1f)
                 else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -289,7 +289,7 @@ class PlaybackService : MediaLibraryService() {
     companion object {
         val NEXT = SessionCommand("foghorn.NEXT", Bundle.EMPTY)
         val SPEED = SessionCommand("foghorn.SPEED", Bundle.EMPTY)
-        val SPEEDS = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
+        val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
         fun episodeId(mediaId: String) = mediaId.takeIf { it.startsWith("ep:") }?.substring(3)?.toLongOrNull()
     }
 }
