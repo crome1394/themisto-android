@@ -114,7 +114,6 @@ private fun MiniPlayer(nav: Nav) {
             Box(Modifier.fillMaxWidth().padding(top = 5.dp), Alignment.Center) {
                 Box(Modifier.size(32.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
             }
-            if (now.dur > 0 && !open) LinearProgressIndicator({ (now.pos.toFloat() / now.dur).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {})
             Row(Modifier.clickable(onClickLabel = "Open player") { nav.go("player") }.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FeedArt(r.e.feedId, r.artVersion, Modifier.size(44.dp), 8)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -124,6 +123,7 @@ private fun MiniPlayer(nav: Nav) {
                 IconButton({ App.it.link.toggle(r.e.id) }) { Icon(if (now.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (now.playing) "Pause" else "Play") }
             }
             AnimatedVisibility(open) { MiniControls(now) }
+            if (now.dur > 0 && !open) LinearProgressIndicator({ (now.pos.toFloat() / now.dur).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {})
         }
     }
 }
