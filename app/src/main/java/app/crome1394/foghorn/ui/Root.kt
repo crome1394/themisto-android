@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -145,7 +146,8 @@ private fun InboxScreen(nav: Nav) {
 
 @Composable
 private fun DownloadsScreen(nav: Nav) {
-    val rows by remember { App.it.repo.episodes.downloads() }.collectAsStateWithLifecycle(null)
+    var saved by rememberSaveable { mutableStateOf(false) }
+    val rows by remember(saved) { if (saved) App.it.repo.episodes.saved() else App.it.repo.episodes.downloads() }.collectAsStateWithLifecycle(null)
     Column {
         TopAppBar({
             Column {
@@ -153,12 +155,17 @@ private fun DownloadsScreen(nav: Nav) {
                 rows?.takeIf { it.isNotEmpty() }?.let { Text("${it.size} episodes, ${size(it.sumOf { r -> r.e.dlBytes })}", style = MaterialTheme.typography.bodySmall) }
             }
         })
+        Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+            FilterChip(!saved, { saved = false }, { Text("Downloaded") })
+            FilterChip(saved, { saved = true }, { Text("Saved") })
+        }
         val l = rows
-        if (l != null && l.isEmpty()) Empty(Icons.Default.Download, "No downloads", "Downloaded episodes play without a connection.")
+        if (l != null && l.isEmpty()) { if (saved) Empty(Icons.Default.BookmarkBorder, "Nothing saved", "Hold an episode and choose Save to keep it. Its download isn't deleted after playing.") else Empty(Icons.Default.Download, "No downloads", "Downloaded episodes play without a connection.") }
         else LazyColumn(Modifier.fillMaxSize()) {
             items(l.orEmpty(), key = { it.e.id }) { r ->
                 Box(Modifier.animateItem()) {
-                    Swipeable(null, Swipe(Icons.Default.Delete, if (r.e.dlState == app.crome1394.foghorn.data.Dl.DONE) "Delete" else "Cancel") {
+                    if (saved) Swipeable(null, Swipe(Icons.Default.BookmarkRemove, "Remove") { App.it.scope.launch { App.it.repo.episodes.setSaved(r.e.id, false) } }) { EpisodeRow(r, nav) }
+                    else Swipeable(null, Swipe(Icons.Default.Delete, if (r.e.dlState == app.crome1394.foghorn.data.Dl.DONE) "Delete" else "Cancel") {
                         App.it.scope.launch { if (r.e.dlState == app.crome1394.foghorn.data.Dl.DONE) App.it.repo.removeDownload(r.e.id) else App.it.repo.cancelDownload(r.e.id) }
                     }) { EpisodeRow(r, nav) }
                 }

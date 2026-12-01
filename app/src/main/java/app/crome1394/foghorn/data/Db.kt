@@ -52,6 +52,8 @@ data class Episode(
     val played: Boolean = false,
     val inbox: Boolean = false,
     val lastPlayed: Long = 0,
+    /** Kept on purpose: playing it never deletes its file. */
+    val saved: Boolean = false,
     val dlState: Int = Dl.NONE,
     val dlBytes: Long = 0,
     val dlTotal: Long = 0,
@@ -107,6 +109,8 @@ interface EpisodeDao {
     @Query("$ROW WHERE e.inbox = 1 ORDER BY e.pubDate DESC") fun inbox(): Flow<List<Row>>
     @Query("$ROW WHERE q.episodeId IS NOT NULL ORDER BY q.pos") fun queue(): Flow<List<Row>>
     @Query("$ROW WHERE e.dlState IN (1,2,3) ORDER BY (e.dlState = 3), e.pubDate DESC") fun downloads(): Flow<List<Row>>
+    @Query("$ROW WHERE e.saved = 1 ORDER BY e.pubDate DESC") fun saved(): Flow<List<Row>>
+    @Query("UPDATE Episode SET saved=:on WHERE id=:id") suspend fun setSaved(id: Long, on: Boolean)
     @Query("$ROW WHERE e.id = :id") fun watch(id: Long): Flow<Row?>
     @Query("$ROW WHERE e.id = :id") suspend fun row(id: Long): Row?
     @Query("$ROW WHERE e.title LIKE '%' || :q || '%' OR f.title LIKE '%' || :q || '%' ORDER BY e.pubDate DESC LIMIT 50") suspend fun search(q: String): List<Row>

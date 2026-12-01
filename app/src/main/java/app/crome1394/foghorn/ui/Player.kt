@@ -208,8 +208,15 @@ fun EpisodeScreen(nav: Nav, id: Long) {
     val scope = App.it.scope
     val c = androidx.compose.ui.platform.LocalContext.current
     val playing = now.id == id && now.playing
+    val snack = LocalSnack.current
+    val export = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument(r.e.mime.ifEmpty { "audio/mpeg" })) { uri ->
+        if (uri != null) scope.launch { runCatching { App.it.repo.exportFile(id, uri) }.onSuccess { snack.showSnackbar("File saved") }.onFailure { snack.showSnackbar("Couldn't save the file: ${it.message}") } }
+    }
     Column {
-        TopAppBar({}, navigationIcon = { BackButton(nav) }, actions = { IconButton({ share(c, r) }) { Icon(Icons.Default.Share, "Share") } })
+        TopAppBar({}, navigationIcon = { BackButton(nav) }, actions = {
+            if (r.e.dlState == Dl.DONE) IconButton({ export.launch(r.e.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "").take(80) + "." + r.e.dlFile.substringAfterLast('.')) }) { Icon(Icons.Default.SaveAlt, "Save file to phone") }
+            IconButton({ scope.launch { App.it.repo.episodes.setSaved(id, !r.e.saved) } }) { Icon(if (r.e.saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, if (r.e.saved) "Remove from saved" else "Save") }
+            IconButton({ share(c, r) }) { Icon(Icons.Default.Share, "Share") } })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
             Row(Modifier.clickable { nav.go("feed/${r.e.feedId}") }, verticalAlignment = Alignment.CenterVertically) {
                 FeedArt(r.e.feedId, r.artVersion, Modifier.size(64.dp))

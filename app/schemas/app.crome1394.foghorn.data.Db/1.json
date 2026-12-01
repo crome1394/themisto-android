@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "a6886663c6cbd92c841422eb0004bfc4",
+    "identityHash": "55a05f225d23be669a6a57fdc143241f",
     "entities": [
       {
         "tableName": "Feed",
@@ -137,7 +137,7 @@
       },
       {
         "tableName": "Episode",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `feedId` INTEGER NOT NULL, `guid` TEXT NOT NULL, `title` TEXT NOT NULL, `pubDate` INTEGER NOT NULL, `mediaUrl` TEXT NOT NULL, `mime` TEXT NOT NULL, `video` INTEGER NOT NULL, `link` TEXT NOT NULL, `author` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, `positionMs` INTEGER NOT NULL, `played` INTEGER NOT NULL, `inbox` INTEGER NOT NULL, `lastPlayed` INTEGER NOT NULL, `dlState` INTEGER NOT NULL, `dlBytes` INTEGER NOT NULL, `dlTotal` INTEGER NOT NULL, `dlFile` TEXT NOT NULL, FOREIGN KEY(`feedId`) REFERENCES `Feed`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `feedId` INTEGER NOT NULL, `guid` TEXT NOT NULL, `title` TEXT NOT NULL, `pubDate` INTEGER NOT NULL, `mediaUrl` TEXT NOT NULL, `mime` TEXT NOT NULL, `video` INTEGER NOT NULL, `link` TEXT NOT NULL, `author` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, `positionMs` INTEGER NOT NULL, `played` INTEGER NOT NULL, `inbox` INTEGER NOT NULL, `lastPlayed` INTEGER NOT NULL, `saved` INTEGER NOT NULL, `dlState` INTEGER NOT NULL, `dlBytes` INTEGER NOT NULL, `dlTotal` INTEGER NOT NULL, `dlFile` TEXT NOT NULL, FOREIGN KEY(`feedId`) REFERENCES `Feed`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -226,6 +226,12 @@
           {
             "fieldPath": "lastPlayed",
             "columnName": "lastPlayed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "saved",
+            "columnName": "saved",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -390,7 +396,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a6886663c6cbd92c841422eb0004bfc4')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '55a05f225d23be669a6a57fdc143241f')"
     ]
   }
 }

@@ -219,7 +219,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
             episodes.played(id, on)
             if (on) queue.edit { it - id }
         }
-        if (on && prefs.deletePlayed.value) { cancelDownload(id); episodes.setInbox(id, false); removeDownload(id) }
+        if (on && prefs.deletePlayed.value && episodes.row(id)?.e?.saved == false) { cancelDownload(id); episodes.setInbox(id, false); removeDownload(id) }
     }
 
     // ---- Downloads
@@ -241,6 +241,12 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         Work.stopDownload(c, id)
         episodes.dlClear(id)
         deleteFiles(id)
+    }
+
+    /** Copies a download to a place the user picked. */
+    suspend fun exportFile(id: Long, to: Uri) = withContext(Dispatchers.IO) {
+        val f = File(episodes.row(id)!!.e.dlFile)
+        c.contentResolver.openOutputStream(to, "w")!!.use { o -> f.inputStream().use { it.copyTo(o) } }
     }
 
     private fun deleteFiles(id: Long) { dir.listFiles { f -> f.name.substringBefore('.') == "$id" }?.forEach { it.delete() } }

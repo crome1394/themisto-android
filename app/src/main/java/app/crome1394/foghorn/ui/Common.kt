@@ -186,6 +186,7 @@ fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, drag: ((openMenu: () 
                     Dl.WAITING, Dl.RUNNING -> item("Cancel download") { repo.cancelDownload(r.e.id) }
                     else -> item("Download") { repo.download(r.e.id) }
                 }
+                item(if (r.e.saved) "Remove from saved" else "Save") { repo.episodes.setSaved(r.e.id, !r.e.saved) }
                 if (r.e.link.isNotEmpty() || r.e.mediaUrl.isNotEmpty()) item("Share link") { share(c, r) }
             }
         }
@@ -200,7 +201,7 @@ fun share(c: android.content.Context, r: Row) {
 private fun meta(r: Row, feed: Boolean): String {
     val left = r.e.durationMs - r.e.positionMs
     return listOfNotNull(
-        r.feedTitle.takeIf { feed }, day(r.e.pubDate), "Video".takeIf { r.e.video },
+        r.feedTitle.takeIf { feed }, day(r.e.pubDate), "Video".takeIf { r.e.video }, "Saved".takeIf { r.e.saved },
         when { r.e.durationMs <= 0 -> null; r.e.positionMs > 0 -> length(left) + " left"; else -> length(r.e.durationMs) },
     ).joinToString(" · ")
 }
