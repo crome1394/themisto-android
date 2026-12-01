@@ -49,5 +49,5 @@ To subscribe to a private feed, paste `https://user:password@host/feed`.
 
 ## Moving from AntennaPod
 
-In AntennaPod: Settings, Import/Export, OPML export. In Foghorn: **+**, Import OPML file. Subscriptions
+In AntennaPod: Settings, Import/Export, OPML export. In Themisto: **+**, Import OPML file. Subscriptions
 move; listening positions don't.

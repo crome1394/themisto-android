@@ -1,6 +1,6 @@
 # Privacy
 
-Foghorn has no account, server, ads, analytics or crash reporting.
+Themisto has no account, server, ads, analytics or crash reporting.
 
 | Goes to | What | When |
 |---|---|---|

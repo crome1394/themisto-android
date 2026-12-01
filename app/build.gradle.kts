@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "app.crome1394.foghorn"
+    namespace = "app.crome1394.themisto"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.crome1394.foghorn"
+        applicationId = "app.crome1394.themisto"
         minSdk = 29
         targetSdk = 36
         versionCode = 1

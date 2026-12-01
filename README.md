@@ -1,11 +1,11 @@
-# Foghorn
+# Themisto
 
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Compose-7f52ff)
 ![Android Auto](https://img.shields.io/badge/Android%20Auto-yes-12557d)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-A small, quiet podcast player for Android. It subscribes to RSS feeds, plays audio and video, works in
+Named for the sea nymph, and the small moon of Jupiter. A small, quiet podcast player for Android. It subscribes to RSS feeds, plays audio and video, works in
 Android Auto, and leaves out the rest. No account, no ads, no tracking.
 
 | Podcasts | Inbox | Queue | Player |

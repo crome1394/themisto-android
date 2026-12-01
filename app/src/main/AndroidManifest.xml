@@ -13,7 +13,7 @@
         android:name=".App"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/Theme.Foghorn"
+        android:theme="@style/Theme.Themisto"
         android:usesCleartextTraffic="true"
         android:fullBackupContent="@xml/backup"
         android:dataExtractionRules="@xml/backup_rules"

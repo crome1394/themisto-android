@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "foghorn-android"
+rootProject.name = "themisto-android"
 include(":app")
