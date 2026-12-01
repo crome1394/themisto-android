@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -209,6 +210,7 @@ fun FeedScreen(nav: Nav, id: Long) {
     var menu by remember { mutableStateOf(false) }
     var icon by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var askPlayed by remember { mutableStateOf(false) }
     val sort by App.it.prefs.feedSort.flow.collectAsState()
     val shown = remember(rows, hide, sort) { Sort.of(rows.filter { !hide || !it.e.played }, sort) }
@@ -225,6 +227,7 @@ fun FeedScreen(nav: Nav, id: Long) {
                 DropdownMenuItem({ Text("Unsubscribe") }, { menu = false; ask = true })
             }
         })
+        PullToRefreshBox(busy, { busy = true; App.it.scope.launch { try { App.it.repo.refresh(f) } finally { busy = false } } }, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) { Row(Modifier.padding(12.dp)) {
@@ -238,6 +241,7 @@ fun FeedScreen(nav: Nav, id: Long) {
                 if (f.error.isNotEmpty()) Text("Last update failed: ${f.error}", Modifier.padding(16.dp, 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             items(shown, key = { it.e.id }) { r -> Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EpisodeRow(r, nav, showFeed = false, showHost = hosts) } }
+        }
         }
     }
     if (askPlayed) AlertDialog({ askPlayed = false }, title = { Text("Mark all as played?") }, text = { Text("They also leave the inbox and queue.") },
