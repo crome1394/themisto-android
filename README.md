@@ -1,0 +1,57 @@
+# Foghorn
+
+![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84)
+![Kotlin](https://img.shields.io/badge/Kotlin-Compose-7f52ff)
+![Android Auto](https://img.shields.io/badge/Android%20Auto-yes-12557d)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+
+A small, quiet podcast player for Android. It subscribes to RSS feeds, plays audio and video, works in
+Android Auto, and leaves out the rest. No account, no ads, no tracking.
+
+| Podcasts | Inbox | Queue | Player |
+|---|---|---|---|
+| ![Podcast grid](docs/images/podcasts.png) | ![Inbox](docs/images/inbox.png) | ![Queue](docs/images/queue.png) | ![Player](docs/images/player.png) |
+
+| Auto-download rules | Widget |
+|---|---|
+| ![Auto-download](docs/images/auto-download.png) | ![Widget](docs/images/widget.png) |
+
+## Features
+
+| | |
+|---|---|
+| **Grid** | Feed icons, arranged by name or by hand. Pick a picture or symbol for a feed that has no icon. |
+| **Inbox** | New episodes wait here. A canceled or failed download stays, ready to restart where it stopped. |
+| **Queue** | Hold and drag to reorder. Group by podcast or date; it plays in the order shown. |
+| **Auto-download** | Every episode, or only those that mention a host or phrase, with a live preview. |
+| **Playback** | 0.5× to 3×, sleep timer, skip intro and outro. Video keeps playing with the screen off. |
+| **Widget** | Colors, opacity, text size, buttons and queue, set for each widget. |
+| **Car** | Browse, search and voice in Android Auto. |
+| **Yours** | OPML in and out, saved episodes, logins for private feeds. |
+
+## Quick start
+
+```sh
+./gradlew :app:assemblePreview
+adb install app/build/outputs/apk/preview/app-preview.apk
+```
+
+Then open **+**, and search, paste a feed address, or import an OPML file from another app.
+
+## Documents
+
+| Document | About |
+|---|---|
+| [User guide](docs/guide.md) | Inbox, queue, downloads, gestures and settings |
+| [Auto-download rules](docs/auto-download.md) | Picking episodes by host or phrase |
+| [Widget](docs/widget.md) | Placing and customizing it |
+| [Android Auto](docs/android-auto.md) | Setup, including sideloaded installs |
+| [Building](docs/building.md) | Build, test, sign and release |
+| [Architecture](ARCHITECTURE.md) | How the app is put together and why |
+| [Privacy](PRIVACY.md) | What leaves the phone |
+| [Contributing](CONTRIBUTING.md) | Reporting bugs and sending changes |
+| [Changelog](CHANGELOG.md) | What changed |
+
+## License
+
+[MIT](LICENSE)
