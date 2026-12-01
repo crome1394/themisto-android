@@ -43,5 +43,8 @@ class Prefs(c: Context) {
     val speed = P("speed", 1f)
     val inboxGroup = P("inboxGroup", Group.NONE)
     val queueGroup = P("queueGroup", Group.NONE)
+    val inboxSort = P("inboxSort", Sort.NEWEST)
+    val queueSort = P("queueSort", Sort.MANUAL)
+    val feedSort = P("feedSort", Sort.NEWEST)
     val tab = P("tab", 0)
 }

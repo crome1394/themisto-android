@@ -22,12 +22,28 @@ object Group {
         else -> d.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
     }
 
-    /** Groups in shown order. Inside a group episodes keep the order they came in. */
-    fun of(rows: List<Row>, mode: Int, today: LocalDate = LocalDate.now()): List<Pair<String, List<Row>>> {
-        if (mode == NONE) return if (rows.isEmpty()) emptyList() else listOf("" to rows)
-        val g = rows.groupBy { key(it, mode, today) }.toList()
-        return if (mode == DATE) g.sortedByDescending { it.second.maxOf { r -> r.e.pubDate } } else g
+    /**
+     * Groups in shown order. By date they follow the sort; by podcast the first comes from the first
+     * episode. With [Sort.MANUAL] episodes keep the order they came in.
+     */
+    fun of(rows: List<Row>, mode: Int, sort: Int, today: LocalDate = LocalDate.now()): List<Pair<String, List<Row>>> {
+        if (rows.isEmpty()) return emptyList()
+        val l = Sort.of(rows, sort)
+        if (mode == NONE) return listOf("" to l)
+        val g = l.groupBy { key(it, mode, today) }.toList()
+        // Sorted rows already bring date groups in order; hand-ordered ones need it done here.
+        return if (mode == DATE && sort == Sort.MANUAL) g.sortedByDescending { it.second.maxOf { r -> r.e.pubDate } } else g
     }
 
-    fun order(rows: List<Row>, mode: Int): List<Row> = if (mode == NONE) rows else of(rows, mode).flatMap { it.second }
+    fun order(rows: List<Row>, mode: Int, sort: Int): List<Row> = of(rows, mode, sort).flatMap { it.second }
+}
+
+object Sort {
+    const val MANUAL = 0; const val NEWEST = 1; const val OLDEST = 2
+    val NAMES = listOf("My order", "Newest first", "Oldest first")
+    fun of(rows: List<Row>, sort: Int) = when (sort) {
+        NEWEST -> rows.sortedByDescending { it.e.pubDate }
+        OLDEST -> rows.sortedBy { it.e.pubDate }
+        else -> rows
+    }
 }

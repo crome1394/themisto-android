@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.Segment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,6 +36,7 @@ import app.crome1394.themisto.data.Dl
 import app.crome1394.themisto.data.Group
 import app.crome1394.themisto.data.Prefs
 import app.crome1394.themisto.data.Row
+import app.crome1394.themisto.data.Sort
 import app.crome1394.themisto.play.Now
 import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
@@ -189,7 +189,7 @@ fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, showHost: Boolean = f
                 @Composable fun item(t: String, f: suspend () -> Unit) = DropdownMenuItem({ Text(t) }, { menu = false; scope.launch { f() } })
                 if (r.e.dlState != Dl.DONE) item("Stream") { App.it.link.play(r.e.id) }
                 if (!r.queued) item("Add to queue") { repo.enqueue(r.e.id) }
-                if (App.it.prefs.queueGroup.value == Group.NONE) item("Play next") { repo.enqueue(r.e.id, next = true) }
+                if (App.it.prefs.queueGroup.value == Group.NONE && App.it.prefs.queueSort.value == Sort.MANUAL) item("Play next") { repo.enqueue(r.e.id, next = true) }
                 if (r.queued) item("Remove from queue") { repo.dequeue(r.e.id) }
                 if (r.e.inbox) item("Remove from inbox") { repo.episodes.setInbox(r.e.id, false) } else item("Put in inbox") { repo.episodes.setInbox(r.e.id, true) }
                 item(if (r.e.played) "Mark unplayed" else "Mark played") { repo.markPlayed(r.e.id, !r.e.played) }
@@ -251,16 +251,24 @@ fun RowButton(r: Row, playing: Boolean) {
     }
 }
 
+/** Grouping and sorting in one menu. It stays open so both can be set. */
 @Composable
-fun GroupButton(p: Prefs.P<Int>) {
-    val v by p.flow.collectAsState()
+fun ArrangeButton(group: Prefs.P<Int>?, sort: Prefs.P<Int>, sorts: List<Int>) {
+    val g = group?.flow?.collectAsState()?.value ?: Group.NONE
+    val s by sort.flow.collectAsState()
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }) { Icon(Icons.AutoMirrored.Filled.Segment, "Group episodes", tint = if (v != Group.NONE) MaterialTheme.colorScheme.primary else LocalContentColor.current) }
+        IconButton({ open = true }) { Icon(Icons.Default.FilterList, "Group and sort", tint = if (g != Group.NONE || s != sorts.first()) MaterialTheme.colorScheme.primary else LocalContentColor.current) }
         DropdownMenu(open, { open = false }) {
-            Group.NAMES.forEachIndexed { i, n ->
-                DropdownMenuItem({ Text(n) }, { open = false; p.value = i }, trailingIcon = { if (i == v) Icon(Icons.Default.Check, "Selected") })
+            @Composable fun head(t: String) = Text(t, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            @Composable fun choice(t: String, on: Boolean, set: () -> Unit) = DropdownMenuItem({ Text(t) }, set, leadingIcon = { RadioButton(on, null) })
+            if (group != null) {
+                head("Group")
+                Group.NAMES.forEachIndexed { i, n -> choice(n, i == g) { group.value = i } }
+                HorizontalDivider()
             }
+            head("Sort by date")
+            sorts.forEach { i -> choice(Sort.NAMES[i], i == s) { sort.value = i } }
         }
     }
 }

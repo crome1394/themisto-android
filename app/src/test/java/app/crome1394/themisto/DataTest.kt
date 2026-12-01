@@ -72,7 +72,21 @@ class DataTest {
         assertEquals(listOf("Today", "Yesterday", "Last 7 days", "November 2026"), listOf(0L, 1, 6, 7).map { Group.bucket(today.minusDays(it), today) }.map { it.replace("novembre", "November") })
         fun row(id: Long, feed: String) = Row(Episode(id = id, feedId = 1, guid = "$id", title = "", pubDate = id, mediaUrl = "", mime = "", video = false), feed, 0, true)
         val l = listOf(row(1, "B"), row(2, "A"), row(3, "B"))
-        assertEquals(listOf(1L, 3L, 2L), Group.order(l, Group.FEED).map { it.e.id })
-        assertEquals(listOf(1L, 2L, 3L), Group.order(l, Group.NONE).map { it.e.id })
+        fun ids(g: Int, s: Int) = Group.order(l, g, s).map { it.e.id }
+        assertEquals(listOf(1L, 3L, 2L), ids(Group.FEED, Sort.MANUAL))
+        assertEquals(listOf(1L, 2L, 3L), ids(Group.NONE, Sort.MANUAL))
+        assertEquals("newest, then its podcast's older ones", listOf(3L, 1L, 2L), ids(Group.FEED, Sort.NEWEST))
+        assertEquals(listOf(1L, 3L, 2L), ids(Group.FEED, Sort.OLDEST))
+        assertEquals(listOf(3L, 2L, 1L), ids(Group.NONE, Sort.NEWEST))
+    }
+
+    @Test fun dateGroupsFollowTheSort() {
+        val today = java.time.LocalDate.now()
+        fun row(ago: Long) = Row(Episode(id = ago + 1, feedId = 1, guid = "$ago", title = "", pubDate = today.minusDays(ago).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), mediaUrl = "", mime = "", video = false), "A", 0, true)
+        val l = listOf(row(1), row(0), row(3))
+        fun names(s: Int) = Group.of(l, Group.DATE, s, today).map { it.first }
+        assertEquals(listOf("Today", "Yesterday", "Last 7 days"), names(Sort.NEWEST))
+        assertEquals(listOf("Last 7 days", "Yesterday", "Today"), names(Sort.OLDEST))
+        assertEquals(listOf("Today", "Yesterday", "Last 7 days"), names(Sort.MANUAL))
     }
 }

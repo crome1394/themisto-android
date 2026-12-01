@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.crome1394.themisto.App
 import app.crome1394.themisto.data.Group
 import app.crome1394.themisto.data.Row
+import app.crome1394.themisto.data.Sort
 import app.crome1394.themisto.play.Now
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -153,11 +154,12 @@ private fun InboxScreen(nav: Nav) {
     val rows by remember { App.it.repo.episodes.inbox() }.collectAsStateWithLifecycle(null)
     var ask by remember { mutableStateOf(false) }
     val mode by App.it.prefs.inboxGroup.flow.collectAsState()
-    val groups = remember(rows, mode) { Group.of(rows.orEmpty(), mode) }
+    val sort by App.it.prefs.inboxSort.flow.collectAsState()
+    val groups = remember(rows, mode, sort) { Group.of(rows.orEmpty(), mode, sort) }
     Column {
         TopAppBar({ Text("Inbox") }, actions = {
             SearchButton(nav)
-            GroupButton(App.it.prefs.inboxGroup)
+            ArrangeButton(App.it.prefs.inboxGroup, App.it.prefs.inboxSort, listOf(Sort.NEWEST, Sort.OLDEST))
             if (!rows.isNullOrEmpty()) IconButton({ ask = true }) { Icon(Icons.Default.DoneAll, "Clear inbox") }
         })
         Refreshable {
@@ -218,7 +220,8 @@ private fun QueueScreen(nav: Nav) {
     LaunchedEffect(rows, held) { if (held == null) rows?.let { list.clear(); list.addAll(it) } }
     val state = rememberLazyListState()
     val mode by App.it.prefs.queueGroup.flow.collectAsState()
-    val groups = Group.of(list, mode)
+    // The rows already come arranged; while one is held, its place in the list is what counts.
+    val groups = list.groupBy { Group.key(it, mode, java.time.LocalDate.now()) }.toList()
     val groupOf = { r: Row -> Group.key(r, mode, java.time.LocalDate.now()) }
     val haptic = LocalHapticFeedback.current
     val snack = LocalSnack.current
@@ -227,7 +230,7 @@ private fun QueueScreen(nav: Nav) {
         val left = list.sumOf { (it.e.durationMs - it.e.positionMs).coerceAtLeast(0) }
         TopAppBar({
             Column { Text("Queue"); if (list.isNotEmpty()) Text("${list.size} episodes, ${length(left)} left", style = MaterialTheme.typography.bodySmall) }
-        }, actions = { SearchButton(nav); GroupButton(App.it.prefs.queueGroup) })
+        }, actions = { SearchButton(nav); ArrangeButton(App.it.prefs.queueGroup, App.it.prefs.queueSort, listOf(Sort.MANUAL, Sort.NEWEST, Sort.OLDEST)) })
         if (rows?.isEmpty() == true) Empty(Icons.AutoMirrored.Filled.QueueMusic, "Queue is empty", "Swipe an inbox episode to the right to add it here. Hold an episode and drag to change the order.")
         else LazyColumn(Modifier.fillMaxSize(), state) {
             for ((name, group) in groups) {
@@ -251,7 +254,7 @@ private fun QueueScreen(nav: Nav) {
                                     else {
                                         val order = list.map { it.e.id }
                                         // Write first, then let the list follow the database again.
-                                        scope.launch { App.it.repo.queue.edit { now -> order.filter { it in now } + now.filter { it !in order } }; delay(60); held = null; dy = 0f }
+                                        scope.launch { App.it.repo.queue.edit { now -> order.filter { it in now } + now.filter { it !in order } }; if (App.it.prefs.queueSort.value != Sort.MANUAL) { App.it.prefs.queueSort.value = Sort.MANUAL; scope.launch { snack.showSnackbar("Switched to my order") } }; delay(60); held = null; dy = 0f }
                                     }
                                 },
                                 onDragCancel = { held = null; dy = 0f },

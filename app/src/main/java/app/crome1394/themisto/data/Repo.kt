@@ -247,7 +247,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     }
 
     /** The queue in the order it's shown, which is also the order it plays. */
-    fun queueRows(): Flow<List<Row>> = combine(episodes.queue(), prefs.queueGroup.flow) { rows, g -> Group.order(rows, g) }
+    fun queueRows(): Flow<List<Row>> = combine(episodes.queue(), prefs.queueGroup.flow, prefs.queueSort.flow) { rows, g, s -> Group.order(rows, g, s) }
 
     suspend fun dequeue(id: Long) = queue.edit { it - id }
 

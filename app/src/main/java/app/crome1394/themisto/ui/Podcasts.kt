@@ -210,9 +210,12 @@ fun FeedScreen(nav: Nav, id: Long) {
     var icon by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf(false) }
     var askPlayed by remember { mutableStateOf(false) }
+    val sort by App.it.prefs.feedSort.flow.collectAsState()
+    val shown = remember(rows, hide, sort) { Sort.of(rows.filter { !hide || !it.e.played }, sort) }
     val f = feed ?: return
     Column {
         TopAppBar({ Text(f.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(nav) }, actions = {
+            ArrangeButton(null, App.it.prefs.feedSort, listOf(Sort.NEWEST, Sort.OLDEST))
             IconButton({ nav.go("feedset/$id") }) { Icon(Icons.Default.Tune, "Podcast settings") }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
             DropdownMenu(menu, { menu = false }) {
@@ -234,7 +237,7 @@ fun FeedScreen(nav: Nav, id: Long) {
                 AssistChip({ nav.go("auto/$id") }, { Text(autoText(f)) }, Modifier.padding(horizontal = 16.dp), leadingIcon = { Icon(Icons.Default.DownloadForOffline, null, Modifier.size(18.dp)) })
                 if (f.error.isNotEmpty()) Text("Last update failed: ${f.error}", Modifier.padding(16.dp, 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            items(rows.filter { !hide || !it.e.played }, key = { it.e.id }) { r -> Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EpisodeRow(r, nav, showFeed = false, showHost = hosts) } }
+            items(shown, key = { it.e.id }) { r -> Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EpisodeRow(r, nav, showFeed = false, showHost = hosts) } }
         }
     }
     if (askPlayed) AlertDialog({ askPlayed = false }, title = { Text("Mark all as played?") }, text = { Text("They also leave the inbox and queue.") },
