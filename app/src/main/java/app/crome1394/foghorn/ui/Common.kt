@@ -145,7 +145,7 @@ fun Swipeable(right: Swipe?, left: Swipe?, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, handle: (@Composable () -> Unit)? = null) {
+fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, drag: ((openMenu: () -> Unit) -> Modifier)? = null) {
     val scope = App.it.scope
     val repo = App.it.repo
     var menu by remember { mutableStateOf(false) }
@@ -153,11 +153,14 @@ fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, handle: (@Composable 
     ElevatedCard(Modifier.fillMaxWidth()) {
         Box {
             Row(
-                Modifier.fillMaxWidth().combinedClickable(onLongClick = { menu = true }, onLongClickLabel = "More") { nav.go("episode/${r.e.id}") }
-                    .padding(start = if (handle == null) 12.dp else 0.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                Modifier.fillMaxWidth()
+                    // Inside the clickable, so a finished drag uses up the release before it counts as a tap.
+                    .let { m -> if (drag == null) m.combinedClickable(onLongClick = { menu = true }, onLongClickLabel = "More") { nav.go("episode/${r.e.id}") }
+                        else m.clickable { nav.go("episode/${r.e.id}") }.then(drag { menu = true }) }
+                    
+                    .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                handle?.invoke()
                 FeedArt(r.e.feedId, r.artVersion, Modifier.size(52.dp))
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp).alpha(if (r.e.played) 0.5f else 1f)) {
                     Text(r.e.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge,

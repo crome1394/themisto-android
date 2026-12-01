@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,6 +32,7 @@ import app.crome1394.foghorn.data.Row
 import app.crome1394.foghorn.play.Now
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 @Composable
 fun Root(nav: Nav) {
@@ -182,7 +184,7 @@ private fun QueueScreen(nav: Nav) {
         TopAppBar({
             Column { Text("Queue"); if (list.isNotEmpty()) Text("${list.size} episodes, ${length(left)} left", style = MaterialTheme.typography.bodySmall) }
         }, actions = { GroupButton(App.it.prefs.queueGroup) })
-        if (rows?.isEmpty() == true) Empty(Icons.AutoMirrored.Filled.QueueMusic, "Queue is empty", "Swipe an inbox episode to the right to add it here.")
+        if (rows?.isEmpty() == true) Empty(Icons.AutoMirrored.Filled.QueueMusic, "Queue is empty", "Swipe an inbox episode to the right to add it here. Hold an episode and drag to change the order.")
         else LazyColumn(Modifier.fillMaxSize(), state) {
             for ((name, group) in groups) {
                 if (mode != Group.NONE) item("head:$name") { GroupHead(name, group.size) }
@@ -196,29 +198,38 @@ private fun QueueScreen(nav: Nav) {
                         App.it.scope.launch { App.it.repo.dequeue(id) }
                         scope.launch { if (snack.showSnackbar("Removed from queue", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) App.it.repo.queue.replace(order) }
                     }) {
-                        EpisodeRow(r, nav, handle = {
-                            Icon(Icons.Default.DragHandle, "Hold and drag to reorder", Modifier.size(44.dp).pointerInput(id) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { held = id; dy = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                    onDragEnd = {
+                        EpisodeRow(r, nav, drag = { openMenu -> Modifier.pointerInput(id) {
+                            var moved = 0f
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { held = id; dy = 0f; moved = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                onDragEnd = {
+                                    if (moved < 12.dp.toPx()) { held = null; dy = 0f; openMenu() }
+                                    else {
                                         val order = list.map { it.e.id }
                                         // Write first, then let the list follow the database again.
                                         scope.launch { App.it.repo.queue.edit { now -> order.filter { it in now } + now.filter { it !in order } }; delay(60); held = null; dy = 0f }
-                                    },
-                                    onDragCancel = { held = null; dy = 0f },
-                                ) { ch, d ->
-                                    ch.consume(); dy += d.y
-                                    val vis = state.layoutInfo.visibleItemsInfo
-                                    val me = vis.firstOrNull { it.key == id } ?: return@detectDragGesturesAfterLongPress
-                                    val mid = me.offset + dy + me.size / 2
-                                    val over = vis.firstOrNull { it.key != id && mid > it.offset && mid < it.offset + it.size } ?: return@detectDragGesturesAfterLongPress
-                                    val from = list.indexOfFirst { it.e.id == id }; val to = list.indexOfFirst { it.e.id == over.key }
-                                    if (from >= 0 && to >= 0 && groupOf(list[from]) == groupOf(list[to]) && ((to > from) == (over.offset > me.offset))) {
-                                        list.add(to, list.removeAt(from))
-                                        dy += if (to > from) -over.size.toFloat() else over.size.toFloat()
                                     }
+                                },
+                                onDragCancel = { held = null; dy = 0f },
+                            ) { ch, d ->
+                                ch.consume(); dy += d.y; moved = maxOf(moved, abs(dy))
+                                val vis = state.layoutInfo.visibleItemsInfo
+                                val me = vis.firstOrNull { it.key == id } ?: return@detectDragGesturesAfterLongPress
+                                // Near an edge the list scrolls under the held card.
+                                val edge = 64.dp.toPx()
+                                val top = me.offset + dy; val bottom = top + me.size
+                                if (top < state.layoutInfo.viewportStartOffset + edge && d.y < 0) scope.launch { dy += state.scrollBy(-edge / 3) }
+                                else if (bottom > state.layoutInfo.viewportEndOffset - edge && d.y > 0) scope.launch { dy += state.scrollBy(edge / 3) }
+                                val mid = me.offset + dy + me.size / 2
+                                val over = vis.firstOrNull { it.key != id && mid > it.offset && mid < it.offset + it.size } ?: return@detectDragGesturesAfterLongPress
+                                val from = list.indexOfFirst { it.e.id == id }; val to = list.indexOfFirst { it.e.id == over.key }
+                                if (from >= 0 && to >= 0 && groupOf(list[from]) == groupOf(list[to]) && ((to > from) == (over.offset > me.offset))) {
+                                    list.add(to, list.removeAt(from))
+                                    dy += if (to > from) -over.size.toFloat() else over.size.toFloat()
+                                    moved = Float.MAX_VALUE
                                 }
-                            }.padding(10.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                         })
                     }
                 }
