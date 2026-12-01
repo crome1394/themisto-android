@@ -1,0 +1,239 @@
+package app.crome1394.foghorn.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.util.Xml
+import androidx.room.withTransaction
+import app.crome1394.foghorn.work.Work
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import okhttp3.Credentials
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+data class Found(val title: String, val author: String, val url: String, val image: String)
+
+class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
+    val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            val r = chain.request(); val u = r.url
+            val b = r.newBuilder().header("User-Agent", "Foghorn (Android podcast player)")
+            // Private feeds often carry user:password@ in the address.
+            if (u.username.isNotEmpty()) b.header("Authorization", Credentials.basic(u.username, u.password))
+            chain.proceed(b.build())
+        }.build()
+
+    val feeds = db.feeds()
+    val episodes = db.episodes()
+    val queue = db.queue()
+    val refreshing = MutableStateFlow(false)
+
+    // ---- Feeds
+
+    /** Adds a feed, or returns the one already there. */
+    suspend fun subscribe(raw: String): Feed = withContext(Dispatchers.IO) {
+        val url = clean(raw)
+        feeds.byUrl(url)?.let { return@withContext it }
+        val got = fetch(url, "", "") ?: throw IOException("The server sent nothing")
+        val title = got.feed.title.ifEmpty { url.toHttpUrl().host }
+        val id = db.withTransaction {
+            val id = feeds.insert(Feed(url = url, title = title))
+            store(id, got, first = true)
+            id
+        }
+        updateArt(id)
+        feeds.get(id)!!
+    }
+
+    suspend fun unsubscribe(id: Long) = withContext(Dispatchers.IO) {
+        for (e in episodes.ids(id)) { Work.stopDownload(c, e); deleteFiles(e) }
+        feeds.delete(id)
+        Art.file(c, id).delete()
+    }
+
+    /** Refreshes every feed; returns titles of new episodes. */
+    suspend fun refreshAll(): List<String> = withContext(Dispatchers.IO) {
+        refreshing.value = true
+        try {
+            val gate = Semaphore(4)
+            coroutineScope { feeds.all().map { f -> async { gate.withPermit { refresh(f) } } }.awaitAll() }.flatten()
+        } finally { refreshing.value = false }
+    }
+
+    suspend fun refresh(f: Feed): List<String> = withContext(Dispatchers.IO) {
+        try {
+            val got = fetch(f.url, f.etag, f.lastModified)
+            val fresh = if (got == null) { feeds.checked(f.id, now(), ""); emptyList() }
+            else db.withTransaction { store(f.id, got, first = false) }
+            if (f.artKind == ArtKind.LETTER) updateArt(f.id)
+            val rule = AutoRule.of(feeds.get(f.id) ?: f)
+            fresh.forEach { (id, e) -> if (rule.wants(e.title, e.author, e.html)) download(id) }
+            fresh.map { it.second.title }
+        } catch (e: CancellationException) { throw e
+        } catch (e: Exception) {
+            feeds.checked(f.id, now(), e.message ?: e.javaClass.simpleName)
+            emptyList()
+        }
+    }
+
+    private class Got(val feed: ParsedFeed, val etag: String, val lastModified: String)
+
+    /** Null when the feed hasn't changed since the last check. */
+    private fun fetch(url: String, etag: String, lm: String): Got? {
+        val req = Request.Builder().url(url)
+        if (etag.isNotEmpty()) req.header("If-None-Match", etag)
+        if (lm.isNotEmpty()) req.header("If-Modified-Since", lm)
+        http.newCall(req.build()).execute().use { r ->
+            if (r.code == 304) return null
+            if (!r.isSuccessful) throw IOException("The server answered ${r.code}")
+            val x = xml().apply { setInput(r.body.byteStream(), null) }
+            return Got(FeedParser(x).parse(), r.header("ETag").orEmpty(), r.header("Last-Modified").orEmpty())
+        }
+    }
+
+    private suspend fun store(id: Long, got: Got, first: Boolean): List<Pair<Long, ParsedItem>> {
+        val p = got.feed
+        val old = feeds.get(id) ?: return emptyList()
+        feeds.refreshed(id, p.title.ifEmpty { old.title }, p.author, p.description, p.link, p.imageUrl, got.etag, got.lastModified, now())
+        val known = episodes.guids(id).toHashSet()
+        val newest = p.items.maxByOrNull { it.pubDate }
+        val fresh = ArrayList<Pair<Long, ParsedItem>>()
+        for (it in p.items) {
+            if (it.guid in known) { episodes.touch(id, it.guid, it.title, it.mediaUrl); continue }
+            // A new subscription puts only its latest episode in the inbox.
+            val inbox = !first || it === newest
+            val eid = episodes.insert(Episode(feedId = id, guid = it.guid, title = it.title, pubDate = it.pubDate.takeIf { d -> d > 0 } ?: now(),
+                mediaUrl = it.mediaUrl, mime = it.mime, video = it.video, link = it.link, author = it.author, durationMs = it.durationMs, inbox = inbox))
+            if (eid <= 0) continue
+            if (it.html.isNotEmpty()) episodes.notes(Notes(eid, it.html))
+            if (!first) fresh += eid to it
+        }
+        return fresh
+    }
+
+    private fun clean(raw: String): String {
+        var u = raw.trim()
+        for (p in listOf("feed:", "pcast:", "itpc:", "podcast:", "rss:")) if (u.startsWith(p, true)) u = u.substring(p.length).removePrefix("//")
+        if (!u.startsWith("http", true)) u = "https://$u"
+        return try { u.toHttpUrl().toString() } catch (_: IllegalArgumentException) { throw IOException("That isn't a web address") }
+    }
+
+    private fun xml(): XmlPullParser = Xml.newPullParser().apply {
+        setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        setFeature(Xml.FEATURE_RELAXED, true)
+    }
+
+    suspend fun search(q: String): List<Found> = withContext(Dispatchers.IO) {
+        val u = "https://itunes.apple.com/search".toHttpUrl().newBuilder()
+            .addQueryParameter("media", "podcast").addQueryParameter("limit", "30").addQueryParameter("term", q).build()
+        http.newCall(Request.Builder().url(u).build()).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("Search answered ${r.code}")
+            val a = JSONObject(r.body.string()).getJSONArray("results")
+            (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("feedUrl").isNotEmpty() }
+                .map { Found(it.optString("collectionName"), it.optString("artistName"), it.getString("feedUrl"), it.optString("artworkUrl100")) }
+        }
+    }
+
+    suspend fun importOpml(uri: Uri): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        val urls = c.contentResolver.openInputStream(uri)!!.use { Opml.read(xml().apply { setInput(it, null) }) }
+        val gate = Semaphore(4)
+        val ok = coroutineScope { urls.map { async { gate.withPermit { runCatching { subscribe(it) }.isSuccess } } }.awaitAll() }
+        ok.count { it } to ok.count { !it }
+    }
+
+    suspend fun exportOpml(uri: Uri) = withContext(Dispatchers.IO) {
+        c.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Opml.write(feeds.all()).toByteArray()) }
+    }
+
+    // ---- Icons
+
+    private suspend fun updateArt(id: Long) {
+        val f = feeds.get(id) ?: return
+        if (f.artKind == ArtKind.CUSTOM) return
+        val b = if (f.imageUrl.isEmpty()) null else runCatching {
+            http.newCall(Request.Builder().url(f.imageUrl).build()).execute().use { if (it.isSuccessful) Art.decode(it.body.bytes()) else null }
+        }.getOrNull()
+        if (b != null) setArt(id, b, ArtKind.FEED)
+        else if (f.artVersion == 0L) setArt(id, Art.letter(f.title), ArtKind.LETTER)
+    }
+
+    suspend fun setArt(id: Long, b: Bitmap, kind: Int) = withContext(Dispatchers.IO) {
+        Art.save(c, id, b)
+        feeds.art(id, kind, now())
+    }
+
+    suspend fun setArt(id: Long, uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        val b = runCatching { c.contentResolver.openInputStream(uri)!!.use { Art.decode(it.readBytes()) } }.getOrNull() ?: return@withContext false
+        setArt(id, b, ArtKind.CUSTOM); true
+    }
+
+    suspend fun resetArt(id: Long) = withContext(Dispatchers.IO) {
+        feeds.art(id, ArtKind.LETTER, 0)
+        updateArt(id)
+    }
+
+    // ---- Queue and played state
+
+    suspend fun enqueue(id: Long, next: Boolean = false) = db.withTransaction {
+        val ids = queue.ids()
+        queue.replace(if (next) ids.take(1).filter { it != id } + id + ids.drop(1).filter { it != id } else if (id in ids) ids else ids + id)
+        episodes.setInbox(id, false)
+    }
+
+    suspend fun dequeue(id: Long) = queue.edit { it - id }
+
+    /** The episode after [id] in the queue, or the first other one. */
+    suspend fun nextAfter(id: Long?): Long? {
+        val ids = queue.ids()
+        val i = ids.indexOf(id)
+        return ids.getOrNull(i + 1) ?: ids.firstOrNull { it != id }
+    }
+
+    suspend fun started(id: Long) = db.withTransaction {
+        episodes.started(id, now())
+        queue.edit { if (id in it) it else listOf(id) + it }
+    }
+
+    suspend fun markPlayed(id: Long, on: Boolean) {
+        db.withTransaction {
+            episodes.played(id, on)
+            if (on) queue.edit { it - id }
+        }
+        if (on && prefs.deletePlayed.value) { cancelDownload(id); episodes.setInbox(id, false); removeDownload(id) }
+    }
+
+    // ---- Downloads
+
+    private val dir get() = File(c.getExternalFilesDir(null) ?: c.filesDir, "episodes").apply { mkdirs() }
+    fun partFile(id: Long) = File(dir, "$id.part")
+    fun mediaFile(id: Long, ext: String) = File(dir, "$id.$ext")
+
+    suspend fun download(id: Long) {
+        if (episodes.dlWait(id) > 0) Work.startDownload(c, id, prefs.mobileDownloads.value)
+    }
+
+    /** Stops it and leaves the episode in the inbox. The part already fetched is kept for a restart. */
+    suspend fun cancelDownload(id: Long) {
+        if (episodes.dlCancel(id) > 0) Work.stopDownload(c, id)
+    }
+
+    suspend fun removeDownload(id: Long) = withContext(Dispatchers.IO) {
+        Work.stopDownload(c, id)
+        episodes.dlClear(id)
+        deleteFiles(id)
+    }
+
+    private fun deleteFiles(id: Long) { dir.listFiles { f -> f.name.substringBefore('.') == "$id" }?.forEach { it.delete() } }
+
+    private fun now() = System.currentTimeMillis()
+}

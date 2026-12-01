@@ -1,0 +1,4 @@
+<resources>
+    <style name="Theme.Foghorn" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="icon_bg">#12344D</color>
+</resources>

@@ -1,0 +1,5 @@
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="settings.xml" />
+    <include domain="file" path="art" />
+</full-backup-content>

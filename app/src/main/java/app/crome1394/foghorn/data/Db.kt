@@ -1,0 +1,161 @@
+package app.crome1394.foghorn.data
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+/** Where a feed's icon came from. */
+object ArtKind { const val LETTER = 0; const val FEED = 1; const val CUSTOM = 2 }
+
+object Dl { const val NONE = 0; const val WAITING = 1; const val RUNNING = 2; const val DONE = 3; const val FAILED = 4; const val CANCELED = 5 }
+
+@Entity(indices = [Index("url", unique = true)])
+data class Feed(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val url: String,
+    val title: String,
+    val author: String = "",
+    val description: String = "",
+    val link: String = "",
+    val imageUrl: String = "",
+    val artKind: Int = ArtKind.LETTER,
+    /** Bumped whenever the icon file changes, so caches reload it. */
+    val artVersion: Long = 0,
+    val etag: String = "",
+    val lastModified: String = "",
+    val lastRefresh: Long = 0,
+    val error: String = "",
+    val autoMode: Int = Auto.OFF,
+    val autoInclude: String = "",
+    val autoExclude: String = "",
+    val autoWhere: Int = AutoRule.TITLE or AutoRule.HOST or AutoRule.NOTES,
+)
+
+@Entity(
+    indices = [Index("feedId", "guid", unique = true), Index("inbox"), Index("pubDate"), Index("dlState")],
+    foreignKeys = [ForeignKey(Feed::class, ["id"], ["feedId"], onDelete = ForeignKey.CASCADE)],
+)
+data class Episode(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val feedId: Long,
+    val guid: String,
+    val title: String,
+    val pubDate: Long,
+    val mediaUrl: String,
+    val mime: String,
+    val video: Boolean,
+    val link: String = "",
+    /** Who the feed credits for this one episode, which on a shared feed is the host. */
+    val author: String = "",
+    val durationMs: Long = 0,
+    val positionMs: Long = 0,
+    val played: Boolean = false,
+    val inbox: Boolean = false,
+    val lastPlayed: Long = 0,
+    val dlState: Int = Dl.NONE,
+    val dlBytes: Long = 0,
+    val dlTotal: Long = 0,
+    val dlFile: String = "",
+)
+
+/** Show notes live apart from [Episode] so lists never load them. */
+@Entity(foreignKeys = [ForeignKey(Episode::class, ["id"], ["episodeId"], onDelete = ForeignKey.CASCADE)])
+data class Notes(@PrimaryKey val episodeId: Long, val html: String)
+
+@Entity(foreignKeys = [ForeignKey(Episode::class, ["id"], ["episodeId"], onDelete = ForeignKey.CASCADE)])
+data class QueueItem(@PrimaryKey val episodeId: Long, val pos: Int)
+
+data class Row(
+    @Embedded val e: Episode,
+    val feedTitle: String,
+    val artVersion: Long,
+    val queued: Boolean,
+)
+
+data class Sample(val title: String, val author: String, val html: String)
+
+data class FeedTile(@Embedded val f: Feed, val fresh: Int)
+
+private const val ROW = """SELECT e.*, f.title AS feedTitle, f.artVersion AS artVersion, (q.episodeId IS NOT NULL) AS queued
+    FROM Episode e JOIN Feed f ON f.id = e.feedId LEFT JOIN QueueItem q ON q.episodeId = e.id """
+
+@Dao
+interface FeedDao {
+    @Query("SELECT f.*, (SELECT COUNT(*) FROM Episode e WHERE e.feedId = f.id AND e.inbox = 1) AS fresh FROM Feed f ORDER BY f.title COLLATE NOCASE")
+    fun tiles(): Flow<List<FeedTile>>
+    @Query("SELECT * FROM Feed ORDER BY title COLLATE NOCASE") suspend fun all(): List<Feed>
+    @Query("SELECT * FROM Feed WHERE id = :id") fun watch(id: Long): Flow<Feed?>
+    @Query("SELECT * FROM Feed WHERE id = :id") suspend fun get(id: Long): Feed?
+    @Query("SELECT * FROM Feed WHERE url = :url") suspend fun byUrl(url: String): Feed?
+    @Insert suspend fun insert(f: Feed): Long
+    @Query("DELETE FROM Feed WHERE id = :id") suspend fun delete(id: Long)
+    @Query("UPDATE Feed SET title=:title, author=:author, description=:description, link=:link, imageUrl=:image, etag=:etag, lastModified=:lm, lastRefresh=:now, error='' WHERE id=:id")
+    suspend fun refreshed(id: Long, title: String, author: String, description: String, link: String, image: String, etag: String, lm: String, now: Long)
+    @Query("UPDATE Feed SET lastRefresh=:now, error=:error WHERE id=:id") suspend fun checked(id: Long, now: Long, error: String)
+    @Query("UPDATE Feed SET artKind=:kind, artVersion=:version WHERE id=:id") suspend fun art(id: Long, kind: Int, version: Long)
+    @Query("UPDATE Feed SET autoMode=:mode, autoInclude=:include, autoExclude=:exclude, autoWhere=:where WHERE id=:id")
+    suspend fun auto(id: Long, mode: Int, include: String, exclude: String, where: Int)
+}
+
+@Dao
+interface EpisodeDao {
+    @Query("$ROW WHERE e.feedId = :feed ORDER BY e.pubDate DESC") fun forFeed(feed: Long): Flow<List<Row>>
+    @Query("$ROW WHERE e.inbox = 1 ORDER BY e.pubDate DESC") fun inbox(): Flow<List<Row>>
+    @Query("$ROW WHERE q.episodeId IS NOT NULL ORDER BY q.pos") fun queue(): Flow<List<Row>>
+    @Query("$ROW WHERE e.dlState IN (1,2,3) ORDER BY (e.dlState = 3), e.pubDate DESC") fun downloads(): Flow<List<Row>>
+    @Query("$ROW WHERE e.id = :id") fun watch(id: Long): Flow<Row?>
+    @Query("$ROW WHERE e.id = :id") suspend fun row(id: Long): Row?
+    @Query("$ROW WHERE e.title LIKE '%' || :q || '%' OR f.title LIKE '%' || :q || '%' ORDER BY e.pubDate DESC LIMIT 50") suspend fun search(q: String): List<Row>
+    @Query("$ROW WHERE e.lastPlayed > 0 AND e.played = 0 ORDER BY e.lastPlayed DESC LIMIT 1") suspend fun lastPlayed(): Row?
+    @Query("SELECT COUNT(*) FROM Episode WHERE inbox = 1") fun inboxCount(): Flow<Int>
+    @Query("SELECT e.title, e.author, COALESCE(n.html, '') AS html FROM Episode e LEFT JOIN Notes n ON n.episodeId = e.id WHERE e.feedId = :feed ORDER BY e.pubDate DESC LIMIT 100")
+    suspend fun samples(feed: Long): List<Sample>
+    @Query("SELECT html FROM Notes WHERE episodeId = :id") suspend fun notes(id: Long): String?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(e: Episode): Long
+    @Upsert suspend fun notes(n: Notes)
+    @Query("SELECT guid FROM Episode WHERE feedId = :feed") suspend fun guids(feed: Long): List<String>
+    /** Publishers move files and fix titles; a downloaded copy keeps working either way. */
+    @Query("UPDATE Episode SET title=:title, mediaUrl=:url WHERE feedId=:feed AND guid=:guid AND (title<>:title OR mediaUrl<>:url)")
+    suspend fun touch(feed: Long, guid: String, title: String, url: String)
+
+    @Query("UPDATE Episode SET inbox=:on WHERE id=:id") suspend fun setInbox(id: Long, on: Boolean)
+    @Query("UPDATE Episode SET inbox=0") suspend fun clearInbox()
+    @Query("UPDATE Episode SET positionMs=:pos WHERE id=:id") suspend fun position(id: Long, pos: Long)
+    @Query("UPDATE Episode SET durationMs=:d WHERE id=:id") suspend fun duration(id: Long, d: Long)
+    @Query("UPDATE Episode SET lastPlayed=:now, inbox=0, played=0 WHERE id=:id") suspend fun started(id: Long, now: Long)
+    @Query("UPDATE Episode SET played=:on, positionMs=0, inbox=0 WHERE id=:id") suspend fun played(id: Long, on: Boolean)
+
+    // Downloads. Each step is conditional on the state before it, so a cancel always wins over a
+    // worker that is still winding down.
+    @Query("UPDATE Episode SET dlState=1 WHERE id=:id AND dlState IN (0,4,5)") suspend fun dlWait(id: Long): Int
+    @Query("UPDATE Episode SET dlState=2 WHERE id=:id AND dlState IN (1,2)") suspend fun dlRun(id: Long): Int
+    @Query("UPDATE Episode SET dlBytes=:bytes, dlTotal=:total WHERE id=:id AND dlState=2") suspend fun dlProgress(id: Long, bytes: Long, total: Long): Int
+    @Query("UPDATE Episode SET dlState=3, dlFile=:file, dlBytes=:bytes, dlTotal=:bytes, inbox=0 WHERE id=:id AND dlState=2") suspend fun dlDone(id: Long, file: String, bytes: Long): Int
+    @Query("UPDATE Episode SET dlState=1 WHERE id=:id AND dlState=2") suspend fun dlPause(id: Long)
+    @Query("UPDATE Episode SET dlState=4, inbox=(played=0) WHERE id=:id AND dlState IN (1,2)") suspend fun dlFail(id: Long): Int
+    @Query("UPDATE Episode SET dlState=5, inbox=(played=0) WHERE id=:id AND dlState IN (1,2)") suspend fun dlCancel(id: Long): Int
+    @Query("UPDATE Episode SET dlState=0, dlFile='', dlBytes=0, dlTotal=0 WHERE id=:id") suspend fun dlClear(id: Long)
+    @Query("SELECT id FROM Episode WHERE feedId=:feed") suspend fun ids(feed: Long): List<Long>
+    @Query("SELECT id FROM Episode WHERE dlState = 1") suspend fun waiting(): List<Long>
+}
+
+@Dao
+interface QueueDao {
+    @Query("SELECT episodeId FROM QueueItem ORDER BY pos") suspend fun ids(): List<Long>
+    @Query("DELETE FROM QueueItem") suspend fun clear()
+    @Insert suspend fun insert(items: List<QueueItem>)
+    @Transaction
+    suspend fun replace(ids: List<Long>) {
+        clear()
+        insert(ids.distinct().mapIndexed { i, id -> QueueItem(id, i) })
+    }
+    @Transaction
+    suspend fun edit(change: (List<Long>) -> List<Long>) = replace(change(ids()))
+}
+
+@Database(entities = [Feed::class, Episode::class, Notes::class, QueueItem::class], version = 1)
+abstract class Db : RoomDatabase() {
+    abstract fun feeds(): FeedDao
+    abstract fun episodes(): EpisodeDao
+    abstract fun queue(): QueueDao
+}

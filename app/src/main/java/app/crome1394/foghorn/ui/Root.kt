@@ -1,0 +1,216 @@
+package app.crome1394.foghorn.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.crome1394.foghorn.App
+import app.crome1394.foghorn.data.Row
+import app.crome1394.foghorn.play.Now
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+fun Root(nav: Nav) {
+    val snack = remember { SnackbarHostState() }
+    val err by App.it.link.error.collectAsState()
+    LaunchedEffect(err) { err?.let { snack.showSnackbar(it); App.it.link.error.value = null } }
+    LaunchedEffect(Unit) { Now.load(App.it) }
+    BackHandler(nav.stack.isNotEmpty()) { nav.back() }
+    CompositionLocalProvider(LocalSnack provides snack) {
+        val top = nav.stack.lastOrNull()
+        if (top == "player") { PlayerScreen(nav); return@CompositionLocalProvider }
+        Scaffold(
+            snackbarHost = { SnackbarHost(snack) },
+            contentWindowInsets = WindowInsets(0),
+            bottomBar = {
+                Column {
+                    MiniPlayer(nav)
+                    if (top == null) Tabs(nav) else Spacer(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding())
+                }
+            },
+        ) { pad ->
+            Box(Modifier.padding(pad).consumeWindowInsets(pad).imePadding()) {
+                when {
+                    top == null -> when (nav.tab) { 0 -> PodcastsScreen(nav); 1 -> InboxScreen(nav); 2 -> QueueScreen(nav); else -> DownloadsScreen(nav) }
+                    top == "add" -> AddScreen(nav)
+                    top == "settings" -> SettingsScreen(nav)
+                    top.startsWith("feed/") -> FeedScreen(nav, top.substringAfter('/').toLong())
+                    top.startsWith("auto/") -> AutoScreen(nav, top.substringAfter('/').toLong())
+                    top.startsWith("episode/") -> EpisodeScreen(nav, top.substringAfter('/').toLong())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tabs(nav: Nav) {
+    val inbox by remember { App.it.repo.episodes.inboxCount() }.collectAsStateWithLifecycle(0)
+    NavigationBar {
+        listOf(Icons.Default.GridView to "Podcasts", Icons.Default.Inbox to "Inbox", Icons.AutoMirrored.Filled.QueueMusic to "Queue", Icons.Default.Download to "Downloads")
+            .forEachIndexed { i, (icon, label) ->
+                NavigationBarItem(nav.tab == i, { nav.tab = i }, {
+                    BadgedBox({ if (i == 1 && inbox > 0) Badge { Text("$inbox") } }) { Icon(icon, null) }
+                }, label = { Text(label) })
+            }
+    }
+}
+
+@Composable
+private fun MiniPlayer(nav: Nav) {
+    val now by Now.state.collectAsStateWithLifecycle()
+    if (now.id == 0L) return
+    val row by remember(now.id) { App.it.repo.episodes.watch(now.id) }.collectAsStateWithLifecycle(null)
+    val r = row ?: return
+    Surface(tonalElevation = 4.dp) {
+        Column {
+            if (now.dur > 0) LinearProgressIndicator({ (now.pos.toFloat() / now.dur).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {})
+            Row(Modifier.clickable(onClickLabel = "Open player") { nav.go("player") }.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FeedArt(r.e.feedId, r.artVersion, Modifier.size(44.dp), 8)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(r.e.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(r.feedTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton({ App.it.link.toggle(r.e.id) }) { Icon(if (now.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (now.playing) "Pause" else "Play") }
+            }
+        }
+    }
+}
+
+@Composable
+fun Refreshable(content: @Composable () -> Unit) {
+    val busy by App.it.repo.refreshing.collectAsState()
+    PullToRefreshBox(busy, { App.it.scope.launch { if (!busy) App.it.repo.refreshAll() } }, Modifier.fillMaxSize()) { content() }
+}
+
+@Composable
+fun BackButton(nav: Nav) = IconButton({ nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+
+@Composable
+private fun InboxScreen(nav: Nav) {
+    val rows by remember { App.it.repo.episodes.inbox() }.collectAsStateWithLifecycle(null)
+    var ask by remember { mutableStateOf(false) }
+    Column {
+        TopAppBar({ Text("Inbox") }, actions = {
+            if (!rows.isNullOrEmpty()) IconButton({ ask = true }) { Icon(Icons.Default.DoneAll, "Clear inbox") }
+        })
+        Refreshable {
+            val l = rows
+            if (l != null && l.isEmpty()) Empty(Icons.Default.Inbox, "Inbox is empty", "New episodes land here until you play, queue or download them. Pull down to check your feeds.")
+            else LazyColumn(Modifier.fillMaxSize()) {
+                items(l.orEmpty(), key = { it.e.id }) { r ->
+                    val (right, left) = inboxSwipes(r)
+                    Box(Modifier.animateItem()) { Swipeable(right, left) { EpisodeRow(r, nav) } }
+                }
+            }
+        }
+    }
+    if (ask) AlertDialog({ ask = false }, title = { Text("Clear the inbox?") }, text = { Text("The episodes stay in their podcasts.") },
+        confirmButton = { TextButton({ ask = false; App.it.scope.launch { App.it.repo.episodes.clearInbox() } }) { Text("Clear") } },
+        dismissButton = { TextButton({ ask = false }) { Text("Cancel") } })
+}
+
+@Composable
+private fun DownloadsScreen(nav: Nav) {
+    val rows by remember { App.it.repo.episodes.downloads() }.collectAsStateWithLifecycle(null)
+    Column {
+        TopAppBar({
+            Column {
+                Text("Downloads")
+                rows?.takeIf { it.isNotEmpty() }?.let { Text("${it.size} episodes, ${size(it.sumOf { r -> r.e.dlBytes })}", style = MaterialTheme.typography.bodySmall) }
+            }
+        })
+        val l = rows
+        if (l != null && l.isEmpty()) Empty(Icons.Default.Download, "No downloads", "Downloaded episodes play without a connection.")
+        else LazyColumn(Modifier.fillMaxSize()) {
+            items(l.orEmpty(), key = { it.e.id }) { r ->
+                Box(Modifier.animateItem()) {
+                    Swipeable(null, Swipe(Icons.Default.Delete, if (r.e.dlState == app.crome1394.foghorn.data.Dl.DONE) "Delete" else "Cancel") {
+                        App.it.scope.launch { if (r.e.dlState == app.crome1394.foghorn.data.Dl.DONE) App.it.repo.removeDownload(r.e.id) else App.it.repo.cancelDownload(r.e.id) }
+                    }) { EpisodeRow(r, nav) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueScreen(nav: Nav) {
+    val rows by remember { App.it.repo.episodes.queue() }.collectAsStateWithLifecycle(null)
+    val list = remember { mutableStateListOf<Row>() }
+    var held by remember { mutableStateOf<Long?>(null) }
+    var dy by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(rows, held) { if (held == null) rows?.let { list.clear(); list.addAll(it) } }
+    val state = rememberLazyListState()
+    val haptic = LocalHapticFeedback.current
+    val snack = LocalSnack.current
+    val scope = rememberCoroutineScope()
+    Column {
+        val left = list.sumOf { (it.e.durationMs - it.e.positionMs).coerceAtLeast(0) }
+        TopAppBar({
+            Column { Text("Queue"); if (list.isNotEmpty()) Text("${list.size} episodes, ${length(left)} left", style = MaterialTheme.typography.bodySmall) }
+        })
+        if (rows?.isEmpty() == true) Empty(Icons.AutoMirrored.Filled.QueueMusic, "Queue is empty", "Swipe an inbox episode to the right to add it here.")
+        else LazyColumn(Modifier.fillMaxSize(), state) {
+            items(list, key = { it.e.id }) { r ->
+                val id = r.e.id
+                val mine = held == id
+                Box(Modifier.zIndex(if (mine) 1f else 0f).graphicsLayer { translationY = if (mine) dy else 0f; shadowElevation = if (mine) 12f else 0f }
+                    .let { if (mine) it else it.animateItem() }) {
+                    Swipeable(null, Swipe(Icons.Default.Close, "Remove") {
+                        val order = list.map { it.e.id }
+                        App.it.scope.launch { App.it.repo.dequeue(id) }
+                        scope.launch { if (snack.showSnackbar("Removed from queue", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) App.it.repo.queue.replace(order) }
+                    }) {
+                        EpisodeRow(r, nav, handle = {
+                            Icon(Icons.Default.DragHandle, "Hold and drag to reorder", Modifier.size(44.dp).pointerInput(id) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { held = id; dy = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                    onDragEnd = {
+                                        val order = list.map { it.e.id }
+                                        // Write first, then let the list follow the database again.
+                                        scope.launch { App.it.repo.queue.edit { now -> order.filter { it in now } + now.filter { it !in order } }; delay(60); held = null; dy = 0f }
+                                    },
+                                    onDragCancel = { held = null; dy = 0f },
+                                ) { ch, d ->
+                                    ch.consume(); dy += d.y
+                                    val vis = state.layoutInfo.visibleItemsInfo
+                                    val me = vis.firstOrNull { it.key == id } ?: return@detectDragGesturesAfterLongPress
+                                    val mid = me.offset + dy + me.size / 2
+                                    val over = vis.firstOrNull { it.key != id && mid > it.offset && mid < it.offset + it.size } ?: return@detectDragGesturesAfterLongPress
+                                    val from = list.indexOfFirst { it.e.id == id }; val to = list.indexOfFirst { it.e.id == over.key }
+                                    if (from >= 0 && to >= 0 && ((to > from) == (over.offset > me.offset))) {
+                                        list.add(to, list.removeAt(from))
+                                        dy += if (to > from) -over.size.toFloat() else over.size.toFloat()
+                                    }
+                                }
+                            }.padding(10.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        })
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,69 @@
+package app.crome1394.foghorn
+
+import app.crome1394.foghorn.data.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.kxml2.io.KXmlParser
+import java.io.StringReader
+
+class DataTest {
+    private fun x(s: String) = KXmlParser().apply { setInput(StringReader(s)) }
+
+    private val rss = """<?xml version="1.0"?><rss xmlns:itunes="i" xmlns:content="c"><channel>
+        <title>Harbor Talk</title><link>https://h.example</link><itunes:author>Harbor</itunes:author><description>About &amp; more</description>
+        <image><url>https://h.example/rss.png</url><title>wrong</title><link>https://wrong</link></image><itunes:image href="https://h.example/it.png"/>
+        <item><title>One</title><guid>g1</guid><pubDate>Tue, 01 Dec 2026 08:00:00 +0000</pubDate><itunes:duration>1:02:03</itunes:duration>
+          <itunes:author>Ann Lee</itunes:author><description>short</description><content:encoded><![CDATA[<p>Longer notes</p>]]></content:encoded><enclosure url="https://h.example/1.mp3?x=1" type="audio/mpeg" length="5"/></item>
+        <item><title>Two</title><enclosure url="https://h.example/2.mp4" type="video/mp4"/></item>
+        <item><title>Text only</title><guid>g3</guid></item>
+        </channel></rss>"""
+
+    @Test fun rss() {
+        val f = FeedParser(x(rss)).parse()
+        assertEquals("Harbor Talk", f.title); assertEquals("https://h.example", f.link)
+        assertEquals("https://h.example/it.png", f.imageUrl); assertEquals("About & more", f.description)
+        assertEquals(2, f.items.size)
+        val (a, b) = f.items
+        assertEquals("g1", a.guid); assertEquals(3723000L, a.durationMs); assertEquals("<p>Longer notes</p>", a.html); assertEquals("Ann Lee", a.author)
+        assertEquals(1796112000000L, a.pubDate); assertFalse(a.video)
+        assertTrue(b.video); assertEquals("https://h.example/2.mp4", b.guid)
+    }
+
+    @Test fun atom() {
+        val f = FeedParser(x("""<feed><title>A</title><link rel="self" href="https://self"/><link href="https://site"/><logo>https://l.png</logo>
+            <entry><title>E</title><id>i</id><updated>2026-11-30T10:00:00Z</updated><author><name>Bo</name></author><link rel="enclosure" type="audio/mp4" href="https://e.m4a"/><link href="https://page"/></entry></feed>""")).parse()
+        assertEquals("https://site", f.link); assertEquals("https://l.png", f.imageUrl)
+        val e = f.items.single(); assertEquals("Bo", e.author); assertEquals("https://e.m4a", e.mediaUrl); assertEquals("https://page", e.link)
+    }
+
+    @Test fun notAFeed() { assertThrows(Exception::class.java) { FeedParser(x("<html><body>hi</body></html>")).parse() } }
+
+    @Test fun dates() {
+        val want = 1796112000000L
+        for (s in listOf("Tue, 01 Dec 2026 08:00:00 GMT", "Fri, 1 Dec 2026 08:00:00 +0000", "1 Dec 2026 08:00:00 +0000", "2026-12-01T08:00:00Z", "Tue, 01 Dec 2026 03:00:00 EST")) assertEquals(s, want, FeedParser.parseDate(s))
+        assertEquals(0L, FeedParser.parseDate("soon"))
+    }
+
+    @Test fun durations() { assertEquals(90000L, FeedParser.parseDuration("90")); assertEquals(90000L, FeedParser.parseDuration("1:30")); assertEquals(0L, FeedParser.parseDuration("x")) }
+
+    private fun rule(i: String, e: String = "", w: Int = 7) = AutoRule(Auto.MATCHING, i, e, w)
+
+    @Test fun autoRule() {
+        assertTrue(rule("ann lee").wants("Show", "Ann  Lee", ""))
+        assertFalse("whole words only", rule("Ann").wants("Annual review", "", ""))
+        assertTrue(rule("Bo, Ann").wants("With Ann!", "", ""))
+        assertFalse(rule("Ann", "rerun").wants("Ann (Rerun)", "", ""))
+        assertTrue("only exclusions", rule("", "rerun").wants("New", "", ""))
+        assertFalse("empty rule takes nothing", rule("").wants("New", "", ""))
+        assertFalse("notes off", rule("Ann", w = AutoRule.TITLE or AutoRule.HOST).wants("X", "Bo", "<p>with Ann</p>"))
+        assertTrue(rule("Ann", w = AutoRule.NOTES).wants("X", "Bo", "<b>Ann</b>"))
+        assertTrue("accents", rule("José").wants("JOSÉ talks", "", ""))
+        assertTrue("literal", rule("C++").wants("On C++ today", "", ""))
+        assertTrue(AutoRule(Auto.ALL, "", "", 0).wants("", "", "")); assertFalse(AutoRule(Auto.OFF, "Ann", "", 7).wants("Ann", "", ""))
+    }
+
+    @Test fun opml() {
+        val out = Opml.write(listOf(Feed(url = "https://a/?x=1&y=2", title = "A \"B\" <C>")))
+        assertEquals(listOf("https://a/?x=1&y=2"), Opml.read(x(out)))
+    }
+}

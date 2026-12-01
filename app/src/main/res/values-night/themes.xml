@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.Foghorn" parent="android:Theme.Material.NoActionBar" />
+</resources>
