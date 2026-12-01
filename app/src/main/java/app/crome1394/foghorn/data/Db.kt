@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.Flow
 /** Where a feed's icon came from. */
 object ArtKind { const val LETTER = 0; const val FEED = 1; const val CUSTOM = 2 }
 
+/** Where a feed's new episodes go. */
+object Dest { const val INBOX = 0; const val QUEUE = 1; const val NOWHERE = 2 }
+
 object Dl { const val NONE = 0; const val WAITING = 1; const val RUNNING = 2; const val DONE = 3; const val FAILED = 4; const val CANCELED = 5 }
 
 @Entity(indices = [Index("url", unique = true)])
@@ -25,6 +28,18 @@ data class Feed(
     val lastRefresh: Long = 0,
     val error: String = "",
     val sort: Int = 0,
+    val customTitle: String = "",
+    val user: String = "",
+    val pass: String = "",
+    val updates: Boolean = true,
+    val notify: Boolean = true,
+    val dest: Int = Dest.INBOX,
+    /** Most downloads to keep; 0 keeps all. */
+    val keep: Int = 0,
+    /** 0 uses the speed shared by all podcasts. */
+    val speed: Float = 0f,
+    val introSec: Int = 0,
+    val outroSec: Int = 0,
     val autoMode: Int = Auto.OFF,
     val autoInclude: String = "",
     val autoExclude: String = "",
@@ -74,6 +89,12 @@ data class Row(
     val queued: Boolean,
 )
 
+/** The part of [Feed] its settings screen owns, so saving it never undoes a refresh. */
+data class FeedSettings(
+    val id: Long, val customTitle: String, val user: String, val pass: String, val updates: Boolean, val notify: Boolean,
+    val dest: Int, val keep: Int, val speed: Float, val introSec: Int, val outroSec: Int,
+)
+
 data class Sample(val title: String, val author: String, val html: String)
 
 data class FeedTile(@Embedded val f: Feed, val fresh: Int)
@@ -93,6 +114,11 @@ interface FeedDao {
     @Query("UPDATE Feed SET sort = :sort WHERE id = :id") suspend fun sort(id: Long, sort: Int)
     @Transaction
     suspend fun reorder(ids: List<Long>) = ids.forEachIndexed { i, id -> sort(id, i + 1) }
+    @Update(entity = Feed::class) suspend fun settings(s: FeedSettings)
+    @Query("UPDATE Feed SET title=:title WHERE id=:id") suspend fun title(id: Long, title: String)
+    @Query("UPDATE Feed SET url=:url, etag='', lastModified='' WHERE id=:id") suspend fun url(id: Long, url: String)
+    @Query("UPDATE Feed SET speed=:speed WHERE id=:id") suspend fun speed(id: Long, speed: Float)
+    @Query("SELECT * FROM Feed WHERE user <> ''") fun withLogin(): Flow<List<Feed>>
     @Insert suspend fun insert(f: Feed): Long
     @Query("DELETE FROM Feed WHERE id = :id") suspend fun delete(id: Long)
     @Query("UPDATE Feed SET title=:title, author=:author, description=:description, link=:link, imageUrl=:image, etag=:etag, lastModified=:lm, lastRefresh=:now, error='' WHERE id=:id")
@@ -146,6 +172,9 @@ interface EpisodeDao {
     @Query("UPDATE Episode SET dlState=4, inbox=(played=0) WHERE id=:id AND dlState IN (1,2)") suspend fun dlFail(id: Long): Int
     @Query("UPDATE Episode SET dlState=5, inbox=(played=0) WHERE id=:id AND dlState IN (1,2)") suspend fun dlCancel(id: Long): Int
     @Query("UPDATE Episode SET dlState=0, dlFile='', dlBytes=0, dlTotal=0 WHERE id=:id") suspend fun dlClear(id: Long)
+    @Query("SELECT id FROM Episode WHERE feedId=:feed AND dlState=3 AND saved=0 AND positionMs=0 AND id<>:playing ORDER BY pubDate DESC LIMIT -1 OFFSET :keep")
+    suspend fun surplus(feed: Long, keep: Int, playing: Long): List<Long>
+    @Query("UPDATE Episode SET played=1, positionMs=0, inbox=0 WHERE feedId=:feed") suspend fun allPlayed(feed: Long)
     @Query("SELECT id FROM Episode WHERE feedId=:feed") suspend fun ids(feed: Long): List<Long>
     @Query("SELECT id FROM Episode WHERE dlState = 1") suspend fun waiting(): List<Long>
 }

@@ -32,6 +32,7 @@ class Prefs(c: Context) {
     val gridByName = P("gridByName", true)
     val showTitles = P("showTitles", false)
     val refreshHours = P("refreshHours", 4)
+    val refreshWifi = P("refreshWifi", false)
     val notifyNew = P("notifyNew", true)
     val mobileDownloads = P("mobileDownloads", false)
     val queueDownloads = P("queueDownloads", true)

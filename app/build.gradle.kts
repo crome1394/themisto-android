@@ -78,6 +78,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.guava)
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.okhttp)
     implementation(libs.media3.session)
     implementation(libs.media3.ui.compose)
     implementation(libs.room.runtime)

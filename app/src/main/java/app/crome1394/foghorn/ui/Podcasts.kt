@@ -101,6 +101,7 @@ fun PodcastsScreen(nav: Nav) {
                         }) {
                             DropdownMenu(menu, { menu = false }) {
                                 DropdownMenuItem({ Text("Change icon") }, { menu = false; icon = t.f })
+                                DropdownMenuItem({ Text("Podcast settings") }, { menu = false; nav.go("feedset/$id") })
                                 DropdownMenuItem({ Text("Auto-download") }, { menu = false; nav.go("auto/$id") })
                                 DropdownMenuItem({ Text("Update now") }, { menu = false; App.it.scope.launch { App.it.repo.refresh(t.f) } })
                             }
@@ -207,14 +208,16 @@ fun FeedScreen(nav: Nav, id: Long) {
     var menu by remember { mutableStateOf(false) }
     var icon by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf(false) }
+    var askPlayed by remember { mutableStateOf(false) }
     val f = feed ?: return
     Column {
         TopAppBar({ Text(f.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(nav) }, actions = {
+            IconButton({ nav.go("feedset/$id") }) { Icon(Icons.Default.Tune, "Podcast settings") }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text("Update now") }, { menu = false; App.it.scope.launch { App.it.repo.refresh(f) } })
                 DropdownMenuItem({ Text(if (hide) "Show played" else "Hide played") }, { menu = false; hide = !hide })
-                DropdownMenuItem({ Text("Change icon") }, { menu = false; icon = true })
+                DropdownMenuItem({ Text("Mark all played") }, { menu = false; askPlayed = true })
                 DropdownMenuItem({ Text("Unsubscribe") }, { menu = false; ask = true })
             }
         })
@@ -233,13 +236,16 @@ fun FeedScreen(nav: Nav, id: Long) {
             items(rows.filter { !hide || !it.e.played }, key = { it.e.id }) { r -> Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EpisodeRow(r, nav, showFeed = false) } }
         }
     }
+    if (askPlayed) AlertDialog({ askPlayed = false }, title = { Text("Mark all as played?") }, text = { Text("They also leave the inbox and queue.") },
+        confirmButton = { TextButton({ askPlayed = false; App.it.scope.launch { App.it.repo.markAllPlayed(id) } }) { Text("Mark played") } },
+        dismissButton = { TextButton({ askPlayed = false }) { Text("Cancel") } })
     if (icon) IconDialog(f) { icon = false }
     if (ask) AlertDialog({ ask = false }, title = { Text("Unsubscribe?") }, text = { Text("This removes ${f.title}, its history and its downloads from this phone.") },
         confirmButton = { TextButton({ ask = false; nav.back(); App.it.scope.launch { App.it.repo.unsubscribe(id) } }) { Text("Unsubscribe") } },
         dismissButton = { TextButton({ ask = false }) { Text("Cancel") } })
 }
 
-private fun autoText(f: Feed) = when (f.autoMode) {
+fun autoText(f: Feed) = when (f.autoMode) {
     Auto.ALL -> "Auto-download: every episode"
     Auto.MATCHING -> "Auto-download: " + (AutoRule.split(f.autoInclude).joinToString(", ").ifEmpty { "all except " + AutoRule.split(f.autoExclude).joinToString(", ") }).take(40)
     else -> "Auto-download: off"

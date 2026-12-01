@@ -16,6 +16,8 @@ import kotlinx.coroutines.guava.await
 object Now {
     data class State(val id: Long = 0, val playing: Boolean = false, val pos: Long = 0, val dur: Long = 0)
     val state = MutableStateFlow(State())
+    /** The speed in use, which a podcast's own setting may have changed. */
+    val speed = MutableStateFlow(0f)
     private var loaded = false
 
     private fun sp(c: Context) = c.getSharedPreferences("now", Context.MODE_PRIVATE)

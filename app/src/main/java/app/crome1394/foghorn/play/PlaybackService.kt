@@ -6,7 +6,7 @@ import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.*
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.*
@@ -15,6 +15,7 @@ import app.crome1394.foghorn.MainActivity
 import app.crome1394.foghorn.R
 import app.crome1394.foghorn.data.Art
 import app.crome1394.foghorn.data.Dl
+import app.crome1394.foghorn.data.Feed
 import app.crome1394.foghorn.data.Row
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
@@ -47,7 +48,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        val http = DefaultHttpDataSource.Factory().setUserAgent("Foghorn (Android podcast player)").setAllowCrossProtocolRedirects(true)
+        val http = OkHttpDataSource.Factory(repo.http)
         exo = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true)
@@ -152,18 +153,40 @@ class PlaybackService : MediaLibraryService() {
             if (state == Player.STATE_READY) {
                 val id = currentId(); val d = exo.duration
                 if (id != null && d > 0) App.it.scope.launch { repo.episodes.duration(id, d) }
+                if (id != null && d > 0) armOutro(id, d)
             }
             if (state == Player.STATE_ENDED && currentId() != null) ended()
             publish()
         }
 
         override fun onPlaybackParametersChanged(p: PlaybackParameters) {
-            prefs.speed.value = p.speed
+            Now.speed.value = p.speed
+            val f = feed
+            if (f != null && f.speed > 0) { feed = f.copy(speed = p.speed); App.it.scope.launch { repo.feeds.speed(f.id, p.speed) } }
+            else prefs.speed.value = p.speed
             publish()
         }
     }
 
     private var finished: Long? = null
+
+    /** The playing episode's feed, for its speed and what to skip. */
+    private var feed: Feed? = null
+    private var outroFor: Long? = null
+
+    private suspend fun adopt(r: Row) {
+        val f = repo.feeds.get(r.e.feedId)
+        feed = f
+        outroFor = null
+        exo.setPlaybackSpeed(f?.speed?.takeIf { it > 0 } ?: prefs.speed.value)
+    }
+
+    private fun armOutro(id: Long, duration: Long) {
+        val cut = (feed?.outroSec ?: 0) * 1000L
+        if (cut <= 0 || outroFor == id || duration < cut * 2) return
+        outroFor = id
+        exo.createMessage { _, _ -> if (currentId() == id) ended() }.setPosition(duration - cut).setLooper(mainLooper).setDeleteAfterDelivery(true).send()
+    }
 
     private fun ended() {
         val id = currentId() ?: return
@@ -180,6 +203,7 @@ class PlaybackService : MediaLibraryService() {
 
     private suspend fun play(id: Long) {
         val row = repo.episodes.row(id) ?: return
+        adopt(row)
         exo.setMediaItem(item(row), start(row))
         exo.prepare()
         exo.play()
@@ -222,10 +246,12 @@ class PlaybackService : MediaLibraryService() {
         .setMediaType(if (r.e.video) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
         .apply { if (r.e.durationMs > 0) setDurationMs(r.e.durationMs) }.build()
 
-    private fun start(r: Row) = if (r.e.durationMs > 0 && r.e.positionMs > r.e.durationMs - 5000) 0 else r.e.positionMs
+    private fun start(r: Row) = if (r.e.durationMs > 0 && r.e.positionMs > r.e.durationMs - 5000) intro() else r.e.positionMs.takeIf { it > 0 } ?: intro()
+    private fun intro() = (feed?.introSec ?: 0) * 1000L
 
     private suspend fun single(id: Long?): MediaSession.MediaItemsWithStartPosition {
         val r = id?.let { repo.episodes.row(it) } ?: throw UnsupportedOperationException("Nothing to play")
+        adopt(r)
         return MediaSession.MediaItemsWithStartPosition(listOf(item(r)), 0, start(r))
     }
 

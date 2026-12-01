@@ -62,6 +62,7 @@ fun Root(nav: Nav) {
                     top == "search" -> SearchScreen(nav)
                     top == "settings" -> SettingsScreen(nav)
                     top.startsWith("feed/") -> FeedScreen(nav, top.substringAfter('/').toLong())
+                    top.startsWith("feedset/") -> FeedSettingsScreen(nav, top.substringAfter('/').toLong())
                     top.startsWith("auto/") -> AutoScreen(nav, top.substringAfter('/').toLong())
                     top.startsWith("episode/") -> EpisodeScreen(nav, top.substringAfter('/').toLong())
                 }

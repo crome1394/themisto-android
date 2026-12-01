@@ -15,7 +15,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import okhttp3.Credentials
+import app.crome1394.foghorn.App
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -32,14 +35,24 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         .addInterceptor { chain ->
             val r = chain.request(); val u = r.url
             val b = r.newBuilder().header("User-Agent", "Foghorn (Android podcast player)")
-            // Private feeds often carry user:password@ in the address.
+            // Private feeds carry user:password@ in the address, or a login in their settings. A login
+            // is sent only to the feed's own server; OkHttp drops it when redirected elsewhere.
             if (u.username.isNotEmpty()) b.header("Authorization", Credentials.basic(u.username, u.password))
+            else if (r.header("Authorization") == null) logins[origin(u)]?.let { b.header("Authorization", it) }
             chain.proceed(b.build())
         }.build()
 
     val feeds = db.feeds()
     val episodes = db.episodes()
     val queue = db.queue()
+    @Volatile private var logins = emptyMap<String, String>()
+
+    init {
+        App.it.scope.launch { feeds.withLogin().collect { l -> logins = l.mapNotNull { f -> f.url.toHttpUrlOrNull()?.let { origin(it) to Credentials.basic(f.user, f.pass) } }.toMap() } }
+    }
+
+    private fun origin(u: HttpUrl) = "${u.scheme}://${u.host}:${u.port}"
+
     val refreshing = MutableStateFlow(false)
 
     // ---- Feeds
@@ -48,7 +61,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     suspend fun subscribe(raw: String): Feed = withContext(Dispatchers.IO) {
         val url = clean(raw)
         feeds.byUrl(url)?.let { return@withContext it }
-        val got = fetch(url, "", "") ?: throw IOException("The server sent nothing")
+        val got = fetch(url, "", "", "", "") ?: throw IOException("The server sent nothing")
         val title = got.feed.title.ifEmpty { url.toHttpUrl().host }
         val id = db.withTransaction {
             val id = feeds.insert(Feed(url = url, title = title, sort = feeds.lastSort() + 1))
@@ -70,13 +83,13 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         refreshing.value = true
         try {
             val gate = Semaphore(4)
-            coroutineScope { feeds.all(prefs.gridByName.value).map { f -> async { gate.withPermit { refresh(f) } } }.awaitAll() }.flatten()
+            coroutineScope { feeds.all(prefs.gridByName.value).filter { it.updates }.map { f -> async { gate.withPermit { refresh(f).takeIf { _ -> f.notify }.orEmpty() } } }.awaitAll() }.flatten()
         } finally { refreshing.value = false }
     }
 
     suspend fun refresh(f: Feed): List<String> = withContext(Dispatchers.IO) {
         try {
-            val got = fetch(f.url, f.etag, f.lastModified)
+            val got = fetch(f.url, f.etag, f.lastModified, f.user, f.pass)
             val fresh = if (got == null) { feeds.checked(f.id, now(), ""); emptyList() }
             else db.withTransaction { store(f.id, got, first = false) }
             if (f.artKind == ArtKind.LETTER) updateArt(f.id)
@@ -93,13 +106,14 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     private class Got(val feed: ParsedFeed, val etag: String, val lastModified: String)
 
     /** Null when the feed hasn't changed since the last check. */
-    private fun fetch(url: String, etag: String, lm: String): Got? {
+    private fun fetch(url: String, etag: String, lm: String, user: String, pass: String): Got? {
         val req = Request.Builder().url(url)
+        if (user.isNotEmpty()) req.header("Authorization", Credentials.basic(user, pass))
         if (etag.isNotEmpty()) req.header("If-None-Match", etag)
         if (lm.isNotEmpty()) req.header("If-Modified-Since", lm)
         http.newCall(req.build()).execute().use { r ->
             if (r.code == 304) return null
-            if (!r.isSuccessful) throw IOException("The server answered ${r.code}")
+            if (!r.isSuccessful) throw IOException(if (r.code == 401) "This feed needs a login" else "The server answered ${r.code}")
             val x = xml().apply { setInput(r.body.byteStream(), null) }
             return Got(FeedParser(x).parse(), r.header("ETag").orEmpty(), r.header("Last-Modified").orEmpty())
         }
@@ -108,19 +122,19 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     private suspend fun store(id: Long, got: Got, first: Boolean): List<Pair<Long, ParsedItem>> {
         val p = got.feed
         val old = feeds.get(id) ?: return emptyList()
-        feeds.refreshed(id, p.title.ifEmpty { old.title }, p.author, p.description, p.link, p.imageUrl, got.etag, got.lastModified, now())
+        feeds.refreshed(id, old.customTitle.ifEmpty { p.title }.ifEmpty { old.title }, p.author, p.description, p.link, p.imageUrl, got.etag, got.lastModified, now())
         val known = episodes.guids(id).toHashSet()
         val newest = p.items.maxByOrNull { it.pubDate }
         val fresh = ArrayList<Pair<Long, ParsedItem>>()
         for (it in p.items) {
             if (it.guid in known) { episodes.touch(id, it.guid, it.title, it.mediaUrl); continue }
             // A new subscription puts only its latest episode in the inbox.
-            val inbox = !first || it === newest
+            val inbox = old.dest == Dest.INBOX && (!first || it === newest)
             val eid = episodes.insert(Episode(feedId = id, guid = it.guid, title = it.title, pubDate = it.pubDate.takeIf { d -> d > 0 } ?: now(),
                 mediaUrl = it.mediaUrl, mime = it.mime, video = it.video, link = it.link, author = it.author, durationMs = it.durationMs, inbox = inbox))
             if (eid <= 0) continue
             if (it.html.isNotEmpty()) episodes.notes(Notes(eid, it.html))
-            if (!first) fresh += eid to it
+            if (!first) { fresh += eid to it; if (old.dest == Dest.QUEUE) enqueue(eid) }
         }
         return fresh
     }
@@ -157,6 +171,41 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
 
     suspend fun exportOpml(uri: Uri) = withContext(Dispatchers.IO) {
         c.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Opml.write(feeds.all(prefs.gridByName.value)).toByteArray()) }
+    }
+
+    // ---- Feed settings
+
+    suspend fun saveSettings(s: FeedSettings) {
+        feeds.settings(s)
+        if (s.customTitle.isNotEmpty()) feeds.title(s.id, s.customTitle)
+    }
+
+    /** Points a subscription at a new address, keeping its episodes. Throws when that address has no feed. */
+    suspend fun moveFeed(id: Long, raw: String) = withContext(Dispatchers.IO) {
+        val url = clean(raw)
+        val f = feeds.get(id)!!
+        if (url == f.url) return@withContext
+        if (feeds.byUrl(url) != null) throw IOException("You already have that feed")
+        fetch(url, "", "", f.user, f.pass)
+        feeds.url(id, url)
+        refresh(feeds.get(id)!!)
+    }
+
+    suspend fun resetTitle(id: Long) {
+        feeds.url(id, feeds.get(id)!!.url) // Forgets the ETag, so the next refresh brings the name back.
+        refresh(feeds.get(id)!!)
+    }
+
+    suspend fun markAllPlayed(id: Long) = db.withTransaction {
+        val ids = episodes.ids(id).toSet()
+        episodes.allPlayed(id)
+        queue.edit { it - ids }
+    }
+
+    /** Removes the oldest downloads past the feed's limit. Saved and started episodes are left alone. */
+    suspend fun trim(feedId: Long) {
+        val keep = feeds.get(feedId)?.keep ?: return
+        if (keep > 0) for (id in episodes.surplus(feedId, keep, Now.state.value.id)) { dequeue(id); removeDownload(id) }
     }
 
     // ---- Icons

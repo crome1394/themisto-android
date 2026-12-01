@@ -1,5 +1,5 @@
 <full-backup-content>
-    <include domain="database" path="." />
+    <include domain="database" path="." requireFlags="clientSideEncryption" />
     <include domain="sharedpref" path="settings.xml" />
     <include domain="file" path="art" />
 </full-backup-content>

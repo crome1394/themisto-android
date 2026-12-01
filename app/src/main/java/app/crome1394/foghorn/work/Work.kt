@@ -49,7 +49,7 @@ object Work {
         val wm = WorkManager.getInstance(c)
         if (hours == 0) { wm.cancelUniqueWork("refresh"); return }
         val w = PeriodicWorkRequestBuilder<RefreshWorker>(hours.toLong(), TimeUnit.HOURS)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (App.it.prefs.refreshWifi.value) NetworkType.UNMETERED else NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
             .setInitialDelay(hours.toLong(), TimeUnit.HOURS)
             .build()
         wm.enqueueUniquePeriodicWork("refresh", if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP, w)
@@ -151,7 +151,10 @@ class DownloadWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                 currentCoroutineContext().ensureActive()
                 if (!part.renameTo(out)) throw IOException("Couldn't save the file")
                 if (repo.episodes.dlDone(id, out.path, have) == 0) out.delete()
-                else if (App.it.prefs.queueDownloads.value) repo.enqueue(id)
+                else {
+                    if (App.it.prefs.queueDownloads.value) repo.enqueue(id)
+                    repo.episodes.row(id)?.let { repo.trim(it.e.feedId) }
+                }
             }
         } catch (e: IOException) {
             currentCoroutineContext().ensureActive()

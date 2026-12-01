@@ -128,14 +128,16 @@ private fun Transport(m: MediaController?, playing: Boolean, id: Long, size: Int
 
 @Composable
 private fun SpeedRow(m: MediaController?) {
-    val speed by App.it.prefs.speed.flow.collectAsState()
+    val all by App.it.prefs.speed.flow.collectAsState()
+    val own by Now.speed.collectAsState()
+    val speed = if (own > 0) own else all
     val scroll = rememberScrollState()
     val i = PlaybackService.SPEEDS.indexOfFirst { abs(it - speed) < 0.01f }
     // Keep the chosen speed in view.
     LaunchedEffect(scroll.maxValue) { if (i >= 0) scroll.scrollTo(scroll.maxValue * i / (PlaybackService.SPEEDS.size - 1)) }
     Row(Modifier.fillMaxWidth().horizontalScroll(scroll), Arrangement.spacedBy(8.dp)) {
         PlaybackService.SPEEDS.forEach { v ->
-            FilterChip(abs(v - speed) < 0.01f, { App.it.prefs.speed.value = v; m?.playbackParameters = PlaybackParameters(v) }, { Text(PlayerWidget.speedText(v)) })
+            FilterChip(abs(v - speed) < 0.01f, { m?.playbackParameters = PlaybackParameters(v) }, { Text(PlayerWidget.speedText(v)) })
         }
     }
 }

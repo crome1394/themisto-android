@@ -33,6 +33,7 @@ fun SettingsScreen(nav: Nav) {
             }
             Section("Updates") {
                 Choice("Check for new episodes", p.refreshHours, listOf(0 to "Only by hand", 1 to "Every hour", 2 to "Every 2 hours", 4 to "Every 4 hours", 8 to "Every 8 hours", 12 to "Twice a day", 24 to "Once a day")) { Work.scheduleRefresh(App.it, it, replace = true) }
+                Toggle("Only check on Wi-Fi", p.refreshWifi) { Work.scheduleRefresh(App.it, p.refreshHours.value, replace = true) }
                 Toggle("Notify about new episodes", p.notifyNew)
             }
             Section("Downloads") {
@@ -57,7 +58,7 @@ fun SettingsScreen(nav: Nav) {
 fun Head(t: String) = Text(t, Modifier.padding(16.dp, 20.dp, 16.dp, 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
 
 @Composable
-private fun Section(t: String, content: @Composable ColumnScope.() -> Unit) {
+fun Section(t: String, content: @Composable ColumnScope.() -> Unit) {
     Head(t)
     Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp), content = content)
 }
