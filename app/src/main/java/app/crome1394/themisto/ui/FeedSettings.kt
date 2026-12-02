@@ -27,7 +27,7 @@ import app.crome1394.themisto.play.PlaybackService
 import app.crome1394.themisto.widget.PlayerWidget
 import kotlinx.coroutines.launch
 
-private fun settings(f: Feed) = FeedSettings(f.id, f.customTitle, f.user, f.pass, f.updates, f.notify, f.dest, f.keep, f.speed, f.introSec, f.outroSec)
+private fun settings(f: Feed) = FeedSettings(f.id, f.customTitle, f.user, f.pass, f.updates, f.notify, f.dest, f.keep, f.keepDays, f.speed, f.introSec, f.outroSec)
 
 @Composable
 fun FeedSettingsScreen(nav: Nav, id: Long) {
@@ -62,8 +62,10 @@ fun FeedSettingsScreen(nav: Nav, id: Long) {
             }
             Section("Downloads") {
                 Item("Automatic downloads", autoText(f).removePrefix("Auto-download: ").replaceFirstChar { it.uppercase() }) { nav.go("auto/$id") }
-                Pick("Keep at most", f.keep, listOf(0 to "All", 1 to "1", 2 to "2", 3 to "3", 5 to "5", 10 to "10", 20 to "20")) { set(s.copy(keep = it)); scope.launch { App.it.repo.trim(id) } }
-                if (f.keep > 0) Text("Older downloads are deleted and leave the queue. Saved and started episodes stay.", Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp), style = MaterialTheme.typography.bodySmall)
+                Pick("Keep downloads", f.keepDays, listOf(false to "By number", true to "By age")) { set(s.copy(keepDays = it, keep = 0)) }
+                if (f.keepDays) Pick("Published in the last", f.keep, listOf(0 to "Keep all", 1 to "1 day", 2 to "2 days", 3 to "3 days", 7 to "7 days", 14 to "14 days", 30 to "30 days", 60 to "60 days")) { set(s.copy(keep = it)); scope.launch { App.it.repo.trim(id) } }
+                else Pick("Newest", f.keep, listOf(0 to "Keep all", 1 to "1", 2 to "2", 3 to "3", 5 to "5", 10 to "10", 20 to "20")) { set(s.copy(keep = it)); scope.launch { App.it.repo.trim(id) } }
+                if (f.keep > 0) Text((if (f.keepDays) "Downloads published longer ago are deleted" else "Older downloads are deleted") + " and leave the queue. Saved and started episodes stay.", Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp), style = MaterialTheme.typography.bodySmall)
             }
             Section("Playback") {
                 Pick("Speed", f.speed, listOf(0f to "Same as others") + PlaybackService.SPEEDS.map { it to PlayerWidget.speedText(it) }) { set(s.copy(speed = it)) }

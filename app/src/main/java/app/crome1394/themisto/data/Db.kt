@@ -34,8 +34,9 @@ data class Feed(
     val updates: Boolean = true,
     val notify: Boolean = true,
     val dest: Int = Dest.INBOX,
-    /** Most downloads to keep; 0 keeps all. */
+    /** Most downloads to keep, as a number of episodes or, with [keepDays], of days back; 0 keeps all. */
     val keep: Int = 0,
+    @ColumnInfo(defaultValue = "0") val keepDays: Boolean = false,
     /** 0 uses the speed shared by all podcasts. */
     val speed: Float = 0f,
     val introSec: Int = 0,
@@ -96,7 +97,7 @@ data class Row(
 /** The part of [Feed] its settings screen owns, so saving it never undoes a refresh. */
 data class FeedSettings(
     val id: Long, val customTitle: String, val user: String, val pass: String, val updates: Boolean, val notify: Boolean,
-    val dest: Int, val keep: Int, val speed: Float, val introSec: Int, val outroSec: Int,
+    val dest: Int, val keep: Int, val keepDays: Boolean, val speed: Float, val introSec: Int, val outroSec: Int,
 )
 
 data class Sample(val title: String, val author: String, val html: String)
@@ -180,6 +181,8 @@ interface EpisodeDao {
     @Query("UPDATE Episode SET dlState=0, dlFile='', dlBytes=0, dlTotal=0 WHERE id=:id") suspend fun dlClear(id: Long)
     @Query("SELECT id FROM Episode WHERE feedId=:feed AND dlState=3 AND saved=0 AND positionMs=0 AND id<>:playing ORDER BY pubDate DESC LIMIT -1 OFFSET :keep")
     suspend fun surplus(feed: Long, keep: Int, playing: Long): List<Long>
+    @Query("SELECT id FROM Episode WHERE feedId=:feed AND dlState=3 AND saved=0 AND positionMs=0 AND id<>:playing AND pubDate < :before")
+    suspend fun olderThan(feed: Long, before: Long, playing: Long): List<Long>
     @Query("UPDATE Episode SET played=1, positionMs=0, inbox=0 WHERE feedId=:feed") suspend fun allPlayed(feed: Long)
     @Query("SELECT id FROM Episode WHERE feedId=:feed") suspend fun ids(feed: Long): List<Long>
     @Query("SELECT id FROM Episode WHERE dlState = 1") suspend fun waiting(): List<Long>
@@ -199,7 +202,7 @@ interface QueueDao {
     suspend fun edit(change: (List<Long>) -> List<Long>) = replace(change(ids()))
 }
 
-@Database(entities = [Feed::class, Episode::class, Notes::class, QueueItem::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
+@Database(entities = [Feed::class, Episode::class, Notes::class, QueueItem::class], version = 3, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)])
 abstract class Db : RoomDatabase() {
     abstract fun feeds(): FeedDao
     abstract fun episodes(): EpisodeDao

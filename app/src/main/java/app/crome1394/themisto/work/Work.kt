@@ -61,6 +61,7 @@ object Work {
 class RefreshWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result {
         val fresh = App.it.repo.refreshAll()
+        App.it.repo.trimAll()
         if (fresh.isNotEmpty() && App.it.prefs.notifyNew.value) {
             val open = PendingIntent.getActivity(applicationContext, 1, MainActivity.intent(applicationContext, "inbox"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(applicationContext, App.CH_NEW)

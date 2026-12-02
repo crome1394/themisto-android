@@ -202,10 +202,16 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         queue.edit { it - ids }
     }
 
+    /** Downloads age even when nothing new arrives, so every refresh checks all limits. */
+    suspend fun trimAll() { for (f in feeds.all(true)) if (f.keep > 0) trim(f.id) }
+
     /** Removes the oldest downloads past the feed's limit. Saved and started episodes are left alone. */
     suspend fun trim(feedId: Long) {
-        val keep = feeds.get(feedId)?.keep ?: return
-        if (keep > 0) for (id in episodes.surplus(feedId, keep, Now.state.value.id)) { dequeue(id); removeDownload(id) }
+        val f = feeds.get(feedId) ?: return
+        if (f.keep <= 0) return
+        val playing = Now.state.value.id
+        val gone = if (f.keepDays) episodes.olderThan(feedId, System.currentTimeMillis() - f.keep * 86_400_000L, playing) else episodes.surplus(feedId, f.keep, playing)
+        for (id in gone) { dequeue(id); removeDownload(id) }
     }
 
     // ---- Icons
