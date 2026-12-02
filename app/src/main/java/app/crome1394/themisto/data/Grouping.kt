@@ -48,22 +48,41 @@ object Group {
     /**
      * The shown order: pinned podcasts first, then by group. Date groups follow the sort; podcast
      * groups follow their first episode. With [Sort.MANUAL] episodes keep the order they came in.
+     * Sorted by title, date groups still run newest first and the titles sort within each.
      */
     fun order(rows: List<Row>, mode: Int, sort: Int, pin: (Row) -> Boolean, today: LocalDate = LocalDate.now()): List<Row> {
         val (top, rest) = Sort.of(rows, sort).partition(pin)
         val g = sections(top + rest, mode, pin, today)
-        // Sorted rows already bring date groups in order; hand-ordered ones need it done here.
-        val sorted = if ((mode == DATE || mode == DAY) && sort == Sort.MANUAL) g.sortedWith(compareByDescending<Section> { it.pinned }.thenByDescending { it.rows.maxOf { r -> r.e.pubDate } }) else g
+        // Date-sorted rows already bring date groups in order; the others need it done here.
+        val sorted = if ((mode == DATE || mode == DAY) && !Sort.byDate(sort)) g.sortedWith(compareByDescending<Section> { it.pinned }.thenByDescending { it.rows.maxOf { r -> r.e.pubDate } }) else g
         return sorted.flatMap { it.rows }
     }
 }
 
 object Sort {
-    const val MANUAL = 0; const val NEWEST = 1; const val OLDEST = 2
-    val NAMES = listOf("My order", "Newest first", "Oldest first")
+    const val MANUAL = 0; const val NEWEST = 1; const val OLDEST = 2; const val TITLE_AZ = 3; const val TITLE_ZA = 4
+    val NAMES = listOf("My order", "Newest first", "Oldest first", "Title A–Z", "Title Z–A")
+    fun byDate(sort: Int) = sort == NEWEST || sort == OLDEST
     fun of(rows: List<Row>, sort: Int) = when (sort) {
         NEWEST -> rows.sortedByDescending { it.e.pubDate }
         OLDEST -> rows.sortedBy { it.e.pubDate }
+        TITLE_AZ -> rows.sortedWith(compareBy(Natural) { it.e.title })
+        TITLE_ZA -> rows.sortedWith(compareByDescending(Natural) { it.e.title })
         else -> rows
+    }
+
+    /** Ignores case and compares runs of digits as numbers, so "Episode 9" comes before "Episode 10". */
+    object Natural : Comparator<String> {
+        private val runs = Regex("\\d+|\\D+")
+        override fun compare(a: String, b: String): Int {
+            val x = runs.findAll(a).map { it.value }.iterator(); val y = runs.findAll(b).map { it.value }.iterator()
+            while (x.hasNext() && y.hasNext()) {
+                val p = x.next(); val q = y.next()
+                val c = if (p[0].isDigit() && q[0].isDigit()) p.trimStart('0').let { m -> q.trimStart('0').let { n -> if (m.length != n.length) m.length - n.length else m.compareTo(n) } }
+                    else p.compareTo(q, ignoreCase = true)
+                if (c != 0) return c
+            }
+            return if (x.hasNext()) 1 else if (y.hasNext()) -1 else a.compareTo(b)
+        }
     }
 }

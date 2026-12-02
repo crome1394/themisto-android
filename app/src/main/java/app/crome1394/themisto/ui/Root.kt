@@ -220,7 +220,7 @@ private fun InboxScreen(nav: Nav) {
     val groups = remember(rows, mode) { Group.sections(rows.orEmpty(), mode, Row::pinInbox) }
     Column {
         if (sel.ids.isNotEmpty()) SelectionBar(sel, rows.orEmpty()) else TabHeader(nav, "Inbox", rows?.size?.takeIf { it > 0 && App.it.prefs.counts.flow.collectAsState().value }?.let { "$it new" }) {
-            ArrangeButton(App.it.prefs.inboxGroup, App.it.prefs.inboxSort, listOf(Sort.NEWEST, Sort.OLDEST))
+            ArrangeButton(App.it.prefs.inboxGroup, App.it.prefs.inboxSort, listOf(Sort.NEWEST, Sort.OLDEST, Sort.TITLE_AZ, Sort.TITLE_ZA))
             if (!rows.isNullOrEmpty()) IconButton({ ask = true }) { Icon(Icons.Default.DoneAll, "Clear inbox") }
         }
         Refreshable {
@@ -285,7 +285,7 @@ private fun QueueScreen(nav: Nav) {
     val scope = rememberCoroutineScope()
     Column {
         val left = list.sumOf { (it.e.durationMs - it.e.positionMs).coerceAtLeast(0) }
-        TabHeader(nav, "Queue", if (list.isNotEmpty()) "${list.size} episodes, ${length(left)} left" else null) { ArrangeButton(App.it.prefs.queueGroup, App.it.prefs.queueSort, listOf(Sort.MANUAL, Sort.NEWEST, Sort.OLDEST)) }
+        TabHeader(nav, "Queue", if (list.isNotEmpty()) "${list.size} episodes, ${length(left)} left" else null) { ArrangeButton(App.it.prefs.queueGroup, App.it.prefs.queueSort, listOf(Sort.MANUAL, Sort.NEWEST, Sort.OLDEST, Sort.TITLE_AZ, Sort.TITLE_ZA)) }
         if (rows?.isEmpty() == true) Empty(Icons.AutoMirrored.Filled.QueueMusic, "Queue is empty", "Swipe an inbox episode to the right to add it here. Hold an episode and drag to change the order.")
         else LazyColumn(Modifier.fillMaxSize(), state) {
             for (g in groups) {

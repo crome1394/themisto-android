@@ -25,7 +25,7 @@ More in the [screenshot gallery](docs/screenshots.md).
 | **Grid** | Feed icons, arranged by name or by hand. Pick a picture or symbol for a feed that has no icon. |
 | **Pins** | Keep chosen podcasts at the top of the inbox or queue. |
 | **Inbox** | New episodes wait here. A canceled or failed download stays, ready to restart where it stopped. |
-| **Queue** | Hold and drag to reorder. Group by podcast or date, sort newest or oldest first; it plays in the order shown. |
+| **Queue** | Hold and drag to reorder. Group by podcast or date, sort by date or title; it plays in the order shown. |
 | **Auto-download** | Every episode, or only those that mention a host or phrase, with a live preview. |
 | **Playback** | 0.5× to 3×, a seek bar with percent marks, sleep timer, skip intro and outro. |
 | **Video** | Double-tap for full screen. Keeps playing with the screen off. |

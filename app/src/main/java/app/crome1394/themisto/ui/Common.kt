@@ -331,7 +331,7 @@ fun ArrangeButton(group: Prefs.P<Int>?, sort: Prefs.P<Int>, sorts: List<Int>, gr
                 groups.forEach { i -> choice(Group.NAMES[i], i == g) { group.value = i } }
                 HorizontalDivider()
             }
-            head("Sort by date")
+            head(if (sorts.any { it == Sort.TITLE_AZ || it == Sort.TITLE_ZA }) "Sort" else "Sort by date")
             sorts.forEach { i -> choice(Sort.NAMES[i], i == s) { sort.value = i } }
         }
     }

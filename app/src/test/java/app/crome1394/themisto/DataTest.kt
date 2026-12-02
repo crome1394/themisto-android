@@ -96,6 +96,17 @@ class DataTest {
         assertEquals(listOf("Pinned", "Today", "Yesterday"), names(Sort.MANUAL, listOf(row(1), row(0), row(3, pin = true))))
     }
 
+    @Test fun byTitle() {
+        fun row(id: Long, title: String, day: Long = id) = Row(Episode(id = id, feedId = 1, guid = "$id", title = title, pubDate = java.time.LocalDate.now().minusDays(day).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), mediaUrl = "", mime = "", video = false), "A", 0, true)
+        val l = listOf(row(1, "Episode 10"), row(2, "episode 9"), row(3, "Bonus"), row(4, "Episode 009b"))
+        fun titles(s: Int, g: Int = Group.NONE, rows: List<Row> = l) = Group.order(rows, g, s, { false }).map { it.e.title }
+        assertEquals("numbers as numbers, case ignored", listOf("Bonus", "episode 9", "Episode 009b", "Episode 10"), titles(Sort.TITLE_AZ))
+        assertEquals(listOf("Episode 10", "Episode 009b", "episode 9", "Bonus"), titles(Sort.TITLE_ZA))
+        val d = listOf(row(1, "B", 0), row(2, "Z", 30), row(3, "A", 0))
+        assertEquals("date groups newest first, titles within", listOf("A", "B", "Z"), titles(Sort.TITLE_AZ, Group.DATE, d))
+        assertEquals(listOf("B", "A", "Z"), titles(Sort.TITLE_ZA, Group.DATE, d))
+    }
+
     @Test fun byDay() {
         val today = java.time.LocalDate.of(2026, 12, 1)
         assertEquals("Today", Group.day(today, today)); assertEquals("Yesterday", Group.day(today.minusDays(1), today))
