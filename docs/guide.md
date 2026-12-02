@@ -17,7 +17,7 @@
 | Podcast page | Pull down | Checks that podcast |
 | Player, video | Swipe down | Collapses; playback goes on |
 | Mini player | Swipe up / down | Shows / hides controls. Tap opens the player |
-| Video | Double-tap | Full screen, and back. Back also leaves full screen |
+| Video | Double-tap | Full screen in any orientation, and back. Turning the phone keeps full screen; Back leaves it |
 | Tab bar | Swipe sideways | Next or previous tab. Settings can make this work anywhere, which turns off episode swipes |
 
 A swipe counts past 40% of the width; a quick flick does nothing. Undo is offered where something would be lost.
@@ -52,7 +52,7 @@ Open a podcast and tap the sliders icon.
 | Check for new episodes, notify | Turn off a feed without unsubscribing |
 | Put them in | Inbox, queue or neither |
 | Automatic downloads | See [Auto-download rules](auto-download.md) |
-| Keep at most | Deletes the oldest downloads; saved and started ones stay |
+| Keep downloads | By number (the newest N) or by age (published in the last N days). Saved and started ones stay. Checked after each download and refresh |
 | Speed | Its own speed. Changing speed while it plays updates this |
 | Skip at the start, at the end | For intros and outros |
 
@@ -68,6 +68,21 @@ pinned episodes in the queue play first.
 
 The small arrow at the bottom right collapses the player with one thumb. Settings, Playback can move it
 to the left, onto the video, or turn it off. Sideways, the tabs move to a rail at the left.
+
+## Headsets, cars and calls
+
+| Button | Does |
+|---|---|
+| Play/pause or the talk button | Plays or pauses, even after the app was closed |
+| Double press, or next | Skips forward |
+| Previous | Skips back |
+
+Incoming calls pause playback, which resumes when the call ends. Other apps' short sounds, such as
+navigation prompts, also pause it instead of talking over it, since it's speech.
+
+## Counts
+
+Settings, Appearance, Show counts hides the numbers on the Inbox tab, podcast icons and headings.
 
 ## Themes
 
