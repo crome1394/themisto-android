@@ -258,8 +258,8 @@ fun TinyCollapse(label: String, tint: Color, back: Color, modifier: Modifier = M
 
 /**
  * Video goes to a plain SurfaceView. When layouts switch, an old view can let go of the player just
- * after the new one took it, which left the picture black. So each view takes the player again once
- * its surface has settled; the last view shown always wins.
+ * after the new one took it, and a rotation could lose it too, which left the picture black. So each
+ * view takes the player again once its surface has settled; the last view shown always wins.
  */
 @Composable
 private fun VideoSurface(m: MediaController, modifier: Modifier) = AndroidView({ c ->
@@ -267,7 +267,8 @@ private fun VideoSurface(m: MediaController, modifier: Modifier) = AndroidView({
         val claim = Runnable { if (holder.surface.isValid) { m.clearVideoSurface(); m.setVideoSurfaceView(this) } }
         holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(h: SurfaceHolder) { removeCallbacks(claim); postDelayed(claim, 300) }
-            override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, ht: Int) {}
+            // A rotation resizes the surface, which can lose the picture the same way.
+            override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, ht: Int) { removeCallbacks(claim); postDelayed(claim, 300) }
             override fun surfaceDestroyed(h: SurfaceHolder) { removeCallbacks(claim) }
         })
         m.setVideoSurfaceView(this)
