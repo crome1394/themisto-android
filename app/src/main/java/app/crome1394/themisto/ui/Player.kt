@@ -2,8 +2,7 @@ package app.crome1394.themisto.ui
 
 import android.app.Activity
 import android.content.res.Configuration
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.view.TextureView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -257,23 +256,19 @@ fun TinyCollapse(label: String, tint: Color, back: Color, modifier: Modifier = M
     }
 
 /**
- * Video goes to a plain SurfaceView. When layouts switch, an old view can let go of the player just
- * after the new one took it, and a rotation could lose it too, which left the picture black. So each
- * view takes the player again once its surface has settled; the last view shown always wins.
+ * Video goes to a TextureView. A SurfaceView lost its picture now and then when the layout switched or
+ * the phone turned, and stayed black until the screen went off and on. A texture survives resizing,
+ * and each view still takes the player again once it has settled, so the last view shown wins.
  */
 @Composable
 private fun VideoSurface(m: MediaController, modifier: Modifier) = AndroidView({ c ->
-    SurfaceView(c).apply {
-        val claim = Runnable { if (holder.surface.isValid) { m.clearVideoSurface(); m.setVideoSurfaceView(this) } }
-        holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(h: SurfaceHolder) { removeCallbacks(claim); postDelayed(claim, 300) }
-            // A rotation resizes the surface, which can lose the picture the same way.
-            override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, ht: Int) { removeCallbacks(claim); postDelayed(claim, 300) }
-            override fun surfaceDestroyed(h: SurfaceHolder) { removeCallbacks(claim) }
-        })
-        m.setVideoSurfaceView(this)
+    TextureView(c).apply {
+        val claim = Runnable { if (isAvailable) { m.clearVideoSurface(); m.setVideoTextureView(this) } }
+        m.setVideoTextureView(this)
+        addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) { v.removeCallbacks(claim); v.postDelayed(claim, 300) } }
+        post { postDelayed(claim, 300) }
     }
-}, modifier, onRelease = { m.clearVideoSurfaceView(it) })
+}, modifier, onRelease = { m.clearVideoTextureView(it) })
 
 @Composable
 private fun darkScheme(): ColorScheme {
