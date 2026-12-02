@@ -317,7 +317,7 @@ fun RowButton(r: Row, playing: Boolean) {
 
 /** Grouping and sorting in one menu. It stays open so both can be set. */
 @Composable
-fun ArrangeButton(group: Prefs.P<Int>?, sort: Prefs.P<Int>, sorts: List<Int>) {
+fun ArrangeButton(group: Prefs.P<Int>?, sort: Prefs.P<Int>, sorts: List<Int>, groups: List<Int> = listOf(Group.NONE, Group.FEED, Group.DATE, Group.DAY)) {
     val g = group?.flow?.collectAsState()?.value ?: Group.NONE
     val s by sort.flow.collectAsState()
     var open by remember { mutableStateOf(false) }
@@ -328,7 +328,7 @@ fun ArrangeButton(group: Prefs.P<Int>?, sort: Prefs.P<Int>, sorts: List<Int>) {
             @Composable fun choice(t: String, on: Boolean, set: () -> Unit) = DropdownMenuItem({ Text(t) }, set, leadingIcon = { RadioButton(on, null) })
             if (group != null) {
                 head("Group")
-                Group.NAMES.forEachIndexed { i, n -> choice(n, i == g) { group.value = i } }
+                groups.forEach { i -> choice(Group.NAMES[i], i == g) { group.value = i } }
                 HorizontalDivider()
             }
             head("Sort by date")

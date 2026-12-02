@@ -211,11 +211,12 @@ fun FeedScreen(nav: Nav, id: Long) {
     val sel = rememberSelection()
     var askPlayed by remember { mutableStateOf(false) }
     val sort by App.it.prefs.feedSort.flow.collectAsState()
-    val shown = remember(rows, hide, sort) { Sort.of(rows.filter { !hide || !it.e.played }, sort) }
+    val mode by App.it.prefs.feedGroup.flow.collectAsState()
+    val shown = remember(rows, hide, sort, mode) { Group.sections(Group.order(rows.filter { !hide || !it.e.played }, mode, sort, { false }), mode, { false }) }
     val f = feed ?: return
     Column {
-        if (sel.ids.isNotEmpty()) SelectionBar(sel, rows) else Bar({ Text(f.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(nav) }, actions = {
-            ArrangeButton(null, App.it.prefs.feedSort, listOf(Sort.NEWEST, Sort.OLDEST))
+        if (sel.ids.isNotEmpty()) SelectionBar(sel, shown.flatMap { it.rows }) else Bar({ Text(f.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(nav) }, actions = {
+            ArrangeButton(App.it.prefs.feedGroup, App.it.prefs.feedSort, listOf(Sort.NEWEST, Sort.OLDEST), listOf(Group.NONE, Group.DATE, Group.DAY))
             IconButton({ nav.go("feedset/$id") }) { Icon(Icons.Default.Tune, "Podcast settings") }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
             DropdownMenu(menu, { menu = false }) {
@@ -238,7 +239,10 @@ fun FeedScreen(nav: Nav, id: Long) {
                 AssistChip({ nav.go("auto/$id") }, { Text(autoText(f)) }, Modifier.padding(horizontal = 16.dp), leadingIcon = { Icon(Icons.Default.DownloadForOffline, null, Modifier.size(18.dp)) })
                 if (f.error.isNotEmpty()) Text("Last update failed: ${f.error}", Modifier.padding(16.dp, 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            items(shown, key = { it.e.id }) { r -> Swipeable(swipeFor(App.it.prefs.listRight, r), swipeFor(App.it.prefs.listLeft, r)) { EpisodeRow(r, nav, showFeed = false, showHost = hosts, sel = sel) } }
+            for (g in shown) {
+                if (g.name.isNotEmpty()) item("head:${g.key}") { GroupHead(g, mode) { _, _ -> } }
+                items(g.rows, key = { it.e.id }) { r -> Swipeable(swipeFor(App.it.prefs.listRight, r), swipeFor(App.it.prefs.listLeft, r)) { EpisodeRow(r, nav, showFeed = false, showHost = hosts, sel = sel) } }
+            }
         }
         }
     }

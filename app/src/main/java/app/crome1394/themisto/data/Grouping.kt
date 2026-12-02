@@ -6,8 +6,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 object Group {
-    const val NONE = 0; const val FEED = 1; const val DATE = 2
-    val NAMES = listOf("No groups", "By podcast", "By date")
+    const val NONE = 0; const val FEED = 1; const val DATE = 2; const val DAY = 3
+    val NAMES = listOf("No groups", "By podcast", "By date", "By day")
+
+    private fun local(t: Long) = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalDate()
 
     /** A run of episodes under one heading. [key] tells sections apart; names may repeat. */
     class Section(val key: String, val name: String, val pinned: Boolean, val rows: List<Row>)
@@ -15,8 +17,16 @@ object Group {
     private fun key(r: Row, mode: Int, today: LocalDate, pinned: Boolean): String = when {
         mode == FEED -> "feed:${r.e.feedId}"
         pinned -> "pin"
-        mode == DATE -> "date:" + bucket(Instant.ofEpochMilli(r.e.pubDate).atZone(ZoneId.systemDefault()).toLocalDate(), today)
+        mode == DATE -> "date:" + bucket(local(r.e.pubDate), today)
+        mode == DAY -> "day:" + day(local(r.e.pubDate), today)
         else -> "rest"
+    }
+
+    /** One heading per calendar day; the year only when it isn't this one. */
+    fun day(d: LocalDate, today: LocalDate): String = when {
+        d == today -> "Today"
+        d == today.minusDays(1) -> "Yesterday"
+        else -> d.format(DateTimeFormatter.ofPattern(if (d.year == today.year) "EEEE, MMMM d" else "EEEE, MMMM d, yyyy"))
     }
 
     fun bucket(d: LocalDate, today: LocalDate): String = when {
@@ -31,7 +41,7 @@ object Group {
         val pins = rows.any(pin)
         return rows.groupBy { key(it, mode, today, pin(it)) }.map { (k, l) ->
             val pinned = pin(l.first())
-            Section(k, when { mode == FEED -> l.first().feedTitle; pinned -> "Pinned"; mode == DATE -> k.removePrefix("date:"); else -> if (pins) "Everything else" else "" }, pinned, l)
+            Section(k, when { mode == FEED -> l.first().feedTitle; pinned -> "Pinned"; mode == DATE || mode == DAY -> k.substringAfter(':'); else -> if (pins) "Everything else" else "" }, pinned, l)
         }
     }
 
@@ -43,7 +53,7 @@ object Group {
         val (top, rest) = Sort.of(rows, sort).partition(pin)
         val g = sections(top + rest, mode, pin, today)
         // Sorted rows already bring date groups in order; hand-ordered ones need it done here.
-        val sorted = if (mode == DATE && sort == Sort.MANUAL) g.sortedWith(compareByDescending<Section> { it.pinned }.thenByDescending { it.rows.maxOf { r -> r.e.pubDate } }) else g
+        val sorted = if ((mode == DATE || mode == DAY) && sort == Sort.MANUAL) g.sortedWith(compareByDescending<Section> { it.pinned }.thenByDescending { it.rows.maxOf { r -> r.e.pubDate } }) else g
         return sorted.flatMap { it.rows }
     }
 }

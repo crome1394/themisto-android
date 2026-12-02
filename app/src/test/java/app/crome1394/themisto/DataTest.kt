@@ -95,4 +95,17 @@ class DataTest {
         assertEquals(listOf("Today", "Yesterday", "Last 7 days"), names(Sort.MANUAL, l))
         assertEquals(listOf("Pinned", "Today", "Yesterday"), names(Sort.MANUAL, listOf(row(1), row(0), row(3, pin = true))))
     }
+
+    @Test fun byDay() {
+        val today = java.time.LocalDate.of(2026, 12, 1)
+        assertEquals("Today", Group.day(today, today)); assertEquals("Yesterday", Group.day(today.minusDays(1), today))
+        assertEquals("Monday, November 23", Group.day(java.time.LocalDate.of(2026, 11, 23), today))
+        assertEquals("Wednesday, December 31, 2025", Group.day(java.time.LocalDate.of(2025, 12, 31), today))
+        fun row(ago: Long, hour: Int) = Row(Episode(id = ago * 100 + hour, feedId = 1, guid = "$ago$hour", title = "", pubDate = today.minusDays(ago).atTime(hour, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), mediaUrl = "", mime = "", video = false), "A", 0, false)
+        val l = listOf(row(2, 9), row(0, 8), row(2, 18), row(0, 20))
+        val asc = Group.sections(Group.order(l, Group.DAY, Sort.OLDEST, { false }, today), Group.DAY, { false }, today)
+        assertEquals(listOf("Sunday, November 29", "Today"), asc.map { it.name })
+        assertEquals("oldest first inside a day too", listOf(209L, 218L), asc.first().rows.map { it.e.id })
+        assertEquals(listOf("Today", "Sunday, November 29"), Group.sections(Group.order(l, Group.DAY, Sort.NEWEST, { false }, today), Group.DAY, { false }, today).map { it.name })
+    }
 }
