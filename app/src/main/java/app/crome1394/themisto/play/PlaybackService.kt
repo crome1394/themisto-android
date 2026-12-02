@@ -69,6 +69,10 @@ class PlaybackService : MediaLibraryService() {
             .setMediaButtonPreferences(buttons())
             .build()
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_themisto) })
+        // After this long paused the service leaves the foreground and Android soon stops it, taking
+        // the controls out of the notification shade. Media3's 10 minutes is short for a podcast break;
+        // a paused player holds no wake lock, so waiting costs nothing.
+        setForegroundServiceTimeoutMs(PAUSED_CONTROLS_MS)
         scope.launch {
             videoShown.collectLatest { n ->
                 // A rotation swaps surfaces; don't drop the picture for that moment.
@@ -341,6 +345,7 @@ class PlaybackService : MediaLibraryService() {
     companion object {
         val NEXT = SessionCommand("themisto.NEXT", Bundle.EMPTY)
         val SPEED = SessionCommand("themisto.SPEED", Bundle.EMPTY)
+        const val PAUSED_CONTROLS_MS = 60 * 60_000L
         val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
         fun episodeId(mediaId: String) = mediaId.takeIf { it.startsWith("ep:") }?.substring(3)?.toLongOrNull()
     }
