@@ -1,9 +1,7 @@
 package app.crome1394.themisto.ui
 
 import android.app.Activity
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.view.OrientationEventListener
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.ui.viewinterop.AndroidView
@@ -99,24 +97,25 @@ fun PlayerScreen(nav: Nav) {
     val land = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val live = m?.currentMediaItem?.mediaId == "ep:${r.e.id}"
     val screen = rememberScreenMode(land)
+    val dismiss = LocalDismiss.current
     val controls = remember { mutableStateOf(true) }
     val video: @Composable (Modifier, Boolean) -> Unit = { mod, full ->
         val spot by App.it.prefs.collapse.flow.collectAsState()
         val mc = m
         if (mc != null) {
             Video(mc, mod, onTap = { controls.value = !controls.value }.takeIf { full },
-                collapse = { nav.back() }.takeIf { !full && spot == Collapse.VIDEO }) { wide -> if (full) screen.leave() else screen.enter(wide) }
+                collapse = dismiss.takeIf { !full && spot == Collapse.VIDEO }) { if (full) screen.leave(land) else screen.enter() }
         }
     }
     if (r.e.video && live && (screen.mode == ScreenMode.FULL || (screen.mode == ScreenMode.AUTO && land))) {
-        BackHandler(screen.mode == ScreenMode.FULL) { screen.leave() }
-        FullVideo(m!!, pos, dur, now.playing, r.e.id, nav, controls, { video(Modifier.fillMaxSize(), true) }) { screen.leave() }
+        BackHandler(screen.mode == ScreenMode.FULL) { screen.leave(land) }
+        FullVideo(m!!, pos, dur, now.playing, r.e.id, nav, controls, { video(Modifier.fillMaxSize(), true) }) { screen.leave(land) }
         return
     }
 
     val spot by App.it.prefs.collapse.flow.collectAsState()
     Scaffold(contentWindowInsets = WindowInsets.safeDrawing, topBar = {
-        TopAppBar({}, navigationIcon = { IconButton({ nav.back() }) { Icon(Icons.Default.KeyboardArrowDown, "Close player") } }, actions = {
+        TopAppBar({}, navigationIcon = { IconButton(dismiss) { Icon(Icons.Default.KeyboardArrowDown, "Close player") } }, actions = {
             SleepButton()
             IconButton({ nav.go("episode/${r.e.id}") }) { Icon(Icons.Default.Info, "Show notes") }
         })
@@ -133,7 +132,7 @@ fun PlayerScreen(nav: Nav) {
             Box(Modifier.fillMaxWidth(), Alignment.Center) {
                 val ink = LocalContentColor.current
                 if (spot == Collapse.RIGHT || spot == Collapse.LEFT)
-                    TinyCollapse("Collapse player", ink, ink.copy(alpha = 0.12f), Modifier.align(if (spot == Collapse.RIGHT) Alignment.CenterEnd else Alignment.CenterStart)) { nav.back() }
+                    TinyCollapse("Collapse player", ink, ink.copy(alpha = 0.12f), Modifier.align(if (spot == Collapse.RIGHT) Alignment.CenterEnd else Alignment.CenterStart), click = dismiss)
                 TextButton({ m?.sendCustomCommand(PlaybackService.NEXT, android.os.Bundle.EMPTY) }) { Icon(Icons.Default.SkipNext, null); Spacer(Modifier.width(6.dp)); Text("Next in queue") }
             }
         }
@@ -231,35 +230,22 @@ private fun SleepButton() {
 }
 
 /**
- * Whether video fills the screen. [AUTO] follows the phone's rotation; double-tapping overrides it
- * either way until the phone is upright again or the player closes.
+ * Whether video fills the screen. [AUTO] fills it when the phone is sideways. A double-tap fills it
+ * in any orientation ([FULL]) or leaves it ([WINDOW]); the app never turns the screen by itself.
  */
 private enum class ScreenMode { AUTO, FULL, WINDOW }
 
-private class ScreenState(private val a: Activity) {
+private class ScreenState {
     var mode by mutableStateOf(ScreenMode.AUTO)
-    fun enter(wide: Boolean) {
-        mode = ScreenMode.FULL
-        // A tall video fills the screen upright.
-        a.requestedOrientation = if (wide) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    }
-    fun leave() { mode = ScreenMode.WINDOW; a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT }
-    fun auto() { mode = ScreenMode.AUTO; a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    fun enter() { mode = ScreenMode.FULL }
+    /** Sideways, stay windowed until the phone is upright again; upright, simply follow rotation. */
+    fun leave(land: Boolean) { mode = if (land) ScreenMode.WINDOW else ScreenMode.AUTO }
 }
 
 @Composable
 private fun rememberScreenMode(land: Boolean): ScreenState {
-    val a = LocalView.current.context as Activity
-    val s = remember(a) { ScreenState(a) }
-    DisposableEffect(s) { onDispose { s.auto() } }
-    // After leaving full screen while holding the phone sideways, wait until it's upright to follow rotation again.
-    DisposableEffect(s.mode, land) {
-        val l = object : OrientationEventListener(a) {
-            override fun onOrientationChanged(deg: Int) { if (deg != ORIENTATION_UNKNOWN && (deg < 30 || deg > 330)) s.auto() }
-        }
-        if (s.mode == ScreenMode.WINDOW && !land) l.enable()
-        onDispose { l.disable() }
-    }
+    val s = remember { ScreenState() }
+    LaunchedEffect(land) { if (!land && s.mode == ScreenMode.WINDOW) s.mode = ScreenMode.AUTO }
     return s
 }
 
@@ -296,7 +282,7 @@ private fun darkScheme(): ColorScheme {
 }
 
 @Composable
-private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? = null, collapse: (() -> Unit)? = null, onDouble: (wide: Boolean) -> Unit) {
+private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? = null, collapse: (() -> Unit)? = null, onDouble: () -> Unit) {
     var ratio by remember { mutableFloatStateOf(ratio(m.videoSize)) }
     DisposableEffect(m) {
         val l = object : Player.Listener { override fun onVideoSizeChanged(v: VideoSize) { ratio = ratio(v) } }
@@ -312,7 +298,7 @@ private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? =
     Box(modifier, Alignment.Center) {
         Box(Modifier.aspectRatio(ratio)) {
         VideoSurface(m, Modifier.fillMaxSize().background(Color.Black).semantics { contentDescription = "Video" }
-            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { double(ratio >= 1f) }, onTap = { tap?.invoke() }) })
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { double() }, onTap = { tap?.invoke() }) })
         if (collapse != null) TinyCollapse("Collapse video", Color.White, Color(0x88000000), Modifier.align(Alignment.BottomEnd), collapse)
         }
     }
@@ -322,6 +308,7 @@ private fun ratio(v: VideoSize) = if (v.width > 0 && v.height > 0) v.width * v.p
 
 @Composable
 private fun FullVideo(m: MediaController, pos: Long, dur: Long, playing: Boolean, id: Long, nav: Nav, controls: MutableState<Boolean>, video: @Composable () -> Unit, leave: () -> Unit) {
+    val dismiss = LocalDismiss.current
     var show by controls
     LaunchedEffect(Unit) { show = true }
     LaunchedEffect(show, playing) { if (show && playing) { delay(3500); show = false } }
@@ -336,14 +323,15 @@ private fun FullVideo(m: MediaController, pos: Long, dur: Long, playing: Boolean
     DisposableEffect(playing) { view.keepScreenOn = playing; onDispose { view.keepScreenOn = false } }
     Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures(onDoubleTap = { leave() }, onTap = { show = !show }) }, Alignment.Center) {
         video()
+        // Always there, so one tap collapses even while the other controls are hidden.
+        val spot by App.it.prefs.collapse.flow.collectAsState()
+        if (spot != Collapse.OFF) TinyCollapse("Collapse player", Color.White, Color(0x66000000), Modifier.align(if (spot == Collapse.LEFT) Alignment.BottomStart else Alignment.BottomEnd).navigationBarsPadding().padding(4.dp), dismiss)
         // Over video the controls use the dark version of the theme.
         if (show) MaterialTheme(darkScheme()) {
             Box(Modifier.fillMaxSize().background(Color(0x77000000)))
             CompositionLocalProvider(LocalContentColor provides Color.White) {
-                IconButton({ nav.back() }, Modifier.align(Alignment.TopStart).padding(16.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Close player") }
+                IconButton(dismiss, Modifier.align(Alignment.TopStart).padding(16.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Close player") }
                 Box(Modifier.width(360.dp)) { Transport(m, playing, id, 64, Color.White) }
-                val spot by App.it.prefs.collapse.flow.collectAsState()
-                if (spot != Collapse.OFF) TinyCollapse("Collapse player", Color.White, Color(0x55FFFFFF), Modifier.align(if (spot == Collapse.LEFT) Alignment.BottomStart else Alignment.BottomEnd).padding(4.dp)) { nav.back() }
                 Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 48.dp, vertical = 16.dp)) { SeekBar(pos, dur) { m.seekTo(it) } }
             }
         }

@@ -3,6 +3,7 @@ package app.crome1394.themisto.ui
 import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -107,6 +108,9 @@ fun SelectionBar(s: Selection, rows: List<Row>) {
     }
 }
 
+/** Closes the screen it is inside with a slide; outside a [SwipeDown] it does nothing. */
+val LocalDismiss = staticCompositionLocalOf<() -> Unit> { {} }
+
 val LocalSnack = staticCompositionLocalOf { SnackbarHostState() }
 
 @Composable
@@ -192,10 +196,13 @@ fun SwipeDown(close: () -> Unit, content: @Composable () -> Unit) {
     val y = remember { Animatable(0f) }
     var h by remember { mutableIntStateOf(1) }
     val scope = rememberCoroutineScope()
+    var leaving by remember { mutableStateOf(false) }
+    // Buttons slide it away the same way a swipe does, so it never just vanishes.
+    val dismiss: () -> Unit = { if (!leaving) { leaving = true; scope.launch { y.animateTo(h.toFloat(), tween(220)); close() } } }
     val drag = rememberDraggableState { d -> scope.launch { y.snapTo((y.value + d).coerceIn(0f, h.toFloat())) } }
     Box(Modifier.fillMaxSize().onSizeChanged { h = it.height.coerceAtLeast(1) }.draggable(drag, Orientation.Vertical, onDragStopped = { v ->
         if (y.value > h * 0.25f || (v > 2500f && y.value > h * 0.06f)) { y.animateTo(h.toFloat()); close() } else y.animateTo(0f)
-    })) { Box(Modifier.offset { IntOffset(0, y.value.roundToInt()) }) { content() } }
+    })) { Box(Modifier.offset { IntOffset(0, y.value.roundToInt()) }) { CompositionLocalProvider(LocalDismiss provides dismiss) { content() } } }
 }
 
 @Composable
