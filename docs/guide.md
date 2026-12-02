@@ -31,8 +31,8 @@ it, and puts an episode here if it wasn't. The red arrow restarts from where it 
 ## Queue
 
 Finished downloads join the queue (Settings can turn that off). Starting an episode adds it at the top.
-The filter button groups (podcast or date) and sorts (my
-order, newest or oldest first). The queue always plays as shown. Dragging switches back to my order.
+The filter button groups (by podcast, by date range, or by day)
+and sorts (my order, newest or oldest first). A podcast's own page groups by date range or by day. The queue always plays as shown. Dragging switches back to my order.
 
 ## Download or save
 
