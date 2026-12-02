@@ -1,6 +1,6 @@
 # Architecture
 
-One Gradle module, Kotlin and Jetpack Compose, about 3,000 lines. Dependencies are limited to Media3
+One Gradle module, Kotlin and Jetpack Compose, about 4,000 lines. Dependencies are limited to Media3
 (playback, session, Android Auto), Room, WorkManager, OkHttp and Coil.
 
 ```
@@ -34,6 +34,8 @@ The database is the only shared state. Screens watch it, workers and the player 
 | Widgets use plain RemoteViews and redraw on change, or every 15 s while playing | No polling, no service |
 | Palettes are mixed from a few colors, with a contrast test over all of them | Every theme stays readable |
 | The player is drawn over the screen it came from | Swiping it down reveals the app, not a blank |
+| Video draws to Themisto's own SurfaceView, which takes the player again 300 ms after its surface is ready | When layouts switch, the old view could let go just after the new one took over, leaving the picture black |
+| Pins sort before grouping, inside the same `Group.order` | Pinned episodes are first everywhere, including what plays next |
 | Marking played by swipe deletes the file only after Undo expires | Undo can always restore it |
 | Swipes need 40% of the width and ignore flicks | Scrolling never triggers one |
 

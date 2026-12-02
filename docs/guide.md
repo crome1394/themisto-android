@@ -17,6 +17,8 @@
 | Podcast page | Pull down | Checks that podcast |
 | Player, video | Swipe down | Collapses; playback goes on |
 | Mini player | Swipe up / down | Shows / hides controls. Tap opens the player |
+| Video | Double-tap | Full screen, and back. Back also leaves full screen |
+| Tab bar | Swipe sideways | Next or previous tab. Settings can make this work anywhere, which turns off episode swipes |
 
 A swipe counts past 40% of the width; a quick flick does nothing. Undo is offered where something would be lost.
 
@@ -55,6 +57,17 @@ Open a podcast and tap the sliders icon.
 | Skip at the start, at the end | For intros and outros |
 
 To subscribe to a private feed, paste `https://user:password@host/feed`.
+
+## Pins
+
+Pin a podcast to keep its episodes at the top: tap the pin beside its name when grouped by podcast,
+hold an episode and choose Pin, or use the podcast's settings. Inbox and queue pins are separate;
+pinned episodes in the queue play first.
+
+## Player
+
+The small arrow at the bottom right collapses the player with one thumb. Settings, Playback can move it
+to the left, onto the video, or turn it off. Sideways, the tabs move to a rail at the left.
 
 ## Themes
 

@@ -20,5 +20,6 @@ key it was installed with. Commit and tag first, so the build matches its source
 
 ## Database changes
 
-Schemas are in `app/schemas`. After the first release, raise the version in `Db.kt` and add a migration;
-without one the app can't open an existing database.
+Schemas are in `app/schemas`. For every change, raise the version in `Db.kt` and add a migration (an
+`AutoMigration` covers added columns with a default). Without one the app can't open an existing
+database. Test by installing the previous build, adding a feed, then installing the new one.
