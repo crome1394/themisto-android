@@ -94,6 +94,14 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onGetSession(info: MediaSession.ControllerInfo) = session
 
+    /**
+     * Swiping the app out of Recents stops a paused player by default, which takes the controls
+     * out of the notification shade. Keep them while an episode is loaded.
+     */
+    override fun onTaskRemoved(rootIntent: android.content.Intent?) {
+        if (exo.currentMediaItem == null) super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         save()
         Sleep.at.value = Sleep.OFF
