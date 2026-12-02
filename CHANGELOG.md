@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The mini player no longer disappears with an episode paused after the app has been closed for a while.
+- Player controls stay in the notification shade after swiping the app out of Recents, and for an hour
+  after pausing (was 10 minutes).
+
 ## 0.1.0 (2026-12-01)
 
 First release.
