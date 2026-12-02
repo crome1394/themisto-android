@@ -58,6 +58,7 @@ fun PodcastsScreen(nav: Nav) {
     val scope = rememberCoroutineScope()
     val cols by App.it.prefs.columns.flow.collectAsState()
     val titles by App.it.prefs.showTitles.flow.collectAsState()
+    val counts by App.it.prefs.counts.flow.collectAsState()
     var icon by remember { mutableStateOf<Feed?>(null) }
     Column {
         TabHeader(nav, "Podcasts", null) {}
@@ -103,7 +104,7 @@ fun PodcastsScreen(nav: Nav) {
                                 DropdownMenuItem({ Text("Update now") }, { menu = false; App.it.scope.launch { App.it.repo.refresh(t.f) } })
                             }
                             FeedArt(t.f.id, t.f.artVersion, Modifier.fillMaxWidth().aspectRatio(1f), 0)
-                            if (t.fresh > 0) Badge(Modifier.align(Alignment.TopEnd).padding(6.dp), containerColor = MaterialTheme.colorScheme.primary) { Text("${t.fresh}") }
+                            if (t.fresh > 0 && counts) Badge(Modifier.align(Alignment.TopEnd).padding(6.dp), containerColor = MaterialTheme.colorScheme.primary) { Text("${t.fresh}") }
                             if (t.f.error.isNotEmpty()) Icon(Icons.Default.Warning, "Last update failed", Modifier.align(Alignment.BottomEnd).padding(6.dp).size(20.dp), tint = MaterialTheme.colorScheme.error)
                         }
                         if (titles) Text(t.f.title, Modifier.fillMaxWidth().padding(6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)

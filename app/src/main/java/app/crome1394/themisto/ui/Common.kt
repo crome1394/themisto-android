@@ -335,7 +335,7 @@ fun ArrangeButton(group: Prefs.P<Int>?, sort: Prefs.P<Int>, sorts: List<Int>) {
 fun GroupHead(s: Group.Section, mode: Int, pin: (Long, Boolean) -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 20.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
     if (s.pinned && mode != Group.FEED) Icon(Icons.Default.PushPin, null, Modifier.padding(end = 6.dp).size(16.dp), tint = MaterialTheme.colorScheme.primary)
     Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text("${s.rows.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (App.it.prefs.counts.flow.collectAsState().value) Text("${s.rows.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (mode == Group.FEED) IconButton({ pin(s.rows.first().e.feedId, !s.pinned) }, Modifier.size(40.dp)) {
         Icon(if (s.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, (if (s.pinned) "Unpin " else "Pin ") + s.name, Modifier.size(18.dp),
             tint = if (s.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

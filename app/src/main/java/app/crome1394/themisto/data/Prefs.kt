@@ -61,5 +61,6 @@ class Prefs(c: Context) {
     /** Where the small collapse button sits; see [Collapse]. */
     val collapse = P("collapse", Collapse.RIGHT)
     val tabSwipe = P("tabSwipe", TabSwipe.BAR)
+    val counts = P("counts", true)
     val tab = P("tab", 0)
 }

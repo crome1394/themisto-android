@@ -37,6 +37,7 @@ fun SettingsScreen(nav: Nav) {
         Bar({ Text("Settings") }, navigationIcon = { BackButton(nav) })
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Section("Appearance") {
+                Toggle("Show counts", p.counts, "New episodes on the Inbox tab and podcast icons, and beside headings")
                 ListItem({ Text("Themes") }, Modifier.clickable { nav.go("themes") }, supportingContent = { Text("Colors, light and dark") }, colors = clear)
             }
             Section("Podcasts grid") {

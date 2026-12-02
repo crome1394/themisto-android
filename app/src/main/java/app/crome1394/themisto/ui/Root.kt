@@ -103,10 +103,11 @@ fun Root(nav: Nav) {
 @Composable
 private fun Tabs(nav: Nav) {
     val inbox by remember { App.it.repo.episodes.inboxCount() }.collectAsStateWithLifecycle(0)
+    val counts by App.it.prefs.counts.flow.collectAsState()
     val mode by App.it.prefs.tabSwipe.flow.collectAsState()
     NavigationBar(if (mode == TabSwipe.OFF) Modifier else Modifier.tabSwipe(nav), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         TAB_ITEMS.forEachIndexed { i, (icon, label) ->
-            NavigationBarItem(nav.tab == i, { nav.tab = i }, { BadgedBox({ if (i == 1 && inbox > 0) Badge { Text("$inbox") } }) { Icon(icon, null) } }, label = { Text(label) })
+            NavigationBarItem(nav.tab == i, { nav.tab = i }, { BadgedBox({ if (i == 1 && inbox > 0 && counts) Badge { Text("$inbox") } }) { Icon(icon, null) } }, label = { Text(label) })
         }
     }
 }
@@ -116,10 +117,11 @@ private val TAB_ITEMS = listOf(Icons.Default.GridView to "Podcasts", Icons.Defau
 @Composable
 private fun Rail(nav: Nav) {
     val inbox by remember { App.it.repo.episodes.inboxCount() }.collectAsStateWithLifecycle(0)
+    val counts by App.it.prefs.counts.flow.collectAsState()
     NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer, windowInsets = WindowInsets.statusBars) {
         Spacer(Modifier.weight(1f))
         TAB_ITEMS.forEachIndexed { i, (icon, label) ->
-            NavigationRailItem(nav.tab == i, { nav.tab = i }, { BadgedBox({ if (i == 1 && inbox > 0) Badge { Text("$inbox") } }) { Icon(icon, null) } }, label = { Text(label) })
+            NavigationRailItem(nav.tab == i, { nav.tab = i }, { BadgedBox({ if (i == 1 && inbox > 0 && counts) Badge { Text("$inbox") } }) { Icon(icon, null) } }, label = { Text(label) })
         }
         Spacer(Modifier.weight(1f))
     }
@@ -217,7 +219,7 @@ private fun InboxScreen(nav: Nav) {
     val mode by App.it.prefs.inboxGroup.flow.collectAsState()
     val groups = remember(rows, mode) { Group.sections(rows.orEmpty(), mode, Row::pinInbox) }
     Column {
-        if (sel.ids.isNotEmpty()) SelectionBar(sel, rows.orEmpty()) else TabHeader(nav, "Inbox", rows?.size?.takeIf { it > 0 }?.let { "$it new" }) {
+        if (sel.ids.isNotEmpty()) SelectionBar(sel, rows.orEmpty()) else TabHeader(nav, "Inbox", rows?.size?.takeIf { it > 0 && App.it.prefs.counts.flow.collectAsState().value }?.let { "$it new" }) {
             ArrangeButton(App.it.prefs.inboxGroup, App.it.prefs.inboxSort, listOf(Sort.NEWEST, Sort.OLDEST))
             if (!rows.isNullOrEmpty()) IconButton({ ask = true }) { Icon(Icons.Default.DoneAll, "Clear inbox") }
         }
