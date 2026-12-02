@@ -42,7 +42,6 @@ fun SettingsScreen(nav: Nav) {
             Section("Podcasts grid") {
                 Choice("Columns", p.columns, listOf(2, 3, 4, 5).map { it to "$it" })
                 Choice("Order", p.gridByName, listOf(true to "By name", false to "My order"))
-                Choice("Swipe between tabs", p.tabSwipe, listOf(TabSwipe.BAR to "On the tab bar", TabSwipe.ANYWHERE to "Anywhere (no episode swipes)", TabSwipe.OFF to "Off"))
                 Toggle("Show names under icons", p.showTitles)
             }
             Section("Updates") {
@@ -74,6 +73,11 @@ fun SettingsScreen(nav: Nav) {
                         context.startActivity(Intent(context, WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, w))
                     }, supportingContent = { Text("Transparency, colors, text size and buttons") }, colors = clear)
                 }
+            }
+            Section("Swipe between tabs") {
+                Choice("Where", p.tabSwipe, listOf(TabSwipe.BAR to "On the tab bar", TabSwipe.ANYWHERE to "Anywhere", TabSwipe.OFF to "Off"))
+                val t by p.tabSwipe.flow.collectAsState()
+                if (t == TabSwipe.ANYWHERE) Text("Swipes on episodes are off, so the two don't compete.", Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp), style = MaterialTheme.typography.bodySmall)
             }
             SwipeSettings()
             Section("Backup") {
