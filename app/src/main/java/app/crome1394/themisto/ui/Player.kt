@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.view.OrientationEventListener
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.CircleShape
@@ -46,7 +49,6 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.session.MediaController
-import androidx.media3.ui.compose.PlayerSurface
 import app.crome1394.themisto.App
 import app.crome1394.themisto.data.Collapse
 import app.crome1394.themisto.data.Dl
@@ -98,12 +100,10 @@ fun PlayerScreen(nav: Nav) {
     val live = m?.currentMediaItem?.mediaId == "ep:${r.e.id}"
     val screen = rememberScreenMode(land)
     val controls = remember { mutableStateOf(true) }
-    // A fresh video view for each layout and rotation. Moving or resizing one while the screen turns
-    // sometimes left the picture black until the screen went off and on.
     val video: @Composable (Modifier, Boolean) -> Unit = { mod, full ->
         val spot by App.it.prefs.collapse.flow.collectAsState()
         val mc = m
-        if (mc != null) key(full, land) {
+        if (mc != null) {
             Video(mc, mod, onTap = { controls.value = !controls.value }.takeIf { full },
                 collapse = { nav.back() }.takeIf { !full && spot == Collapse.VIDEO }) { wide -> if (full) screen.leave() else screen.enter(wide) }
         }
@@ -270,6 +270,24 @@ fun TinyCollapse(label: String, tint: Color, back: Color, modifier: Modifier = M
         Box(Modifier.size(18.dp).background(back, CircleShape), Alignment.Center) { Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(14.dp), tint) }
     }
 
+/**
+ * Video goes to a plain SurfaceView. When layouts switch, an old view can let go of the player just
+ * after the new one took it, which left the picture black. So each view takes the player again once
+ * its surface has settled; the last view shown always wins.
+ */
+@Composable
+private fun VideoSurface(m: MediaController, modifier: Modifier) = AndroidView({ c ->
+    SurfaceView(c).apply {
+        val claim = Runnable { if (holder.surface.isValid) { m.clearVideoSurface(); m.setVideoSurfaceView(this) } }
+        holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(h: SurfaceHolder) { removeCallbacks(claim); postDelayed(claim, 300) }
+            override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, ht: Int) {}
+            override fun surfaceDestroyed(h: SurfaceHolder) { removeCallbacks(claim) }
+        })
+        m.setVideoSurfaceView(this)
+    }
+}, modifier, onRelease = { m.clearVideoSurfaceView(it) })
+
 @Composable
 private fun darkScheme(): ColorScheme {
     val c = LocalContext.current
@@ -293,7 +311,7 @@ private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? =
     val double by rememberUpdatedState(onDouble)
     Box(modifier, Alignment.Center) {
         Box(Modifier.aspectRatio(ratio)) {
-        PlayerSurface(m, Modifier.fillMaxSize().background(Color.Black).semantics { contentDescription = "Video" }
+        VideoSurface(m, Modifier.fillMaxSize().background(Color.Black).semantics { contentDescription = "Video" }
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { double(ratio >= 1f) }, onTap = { tap?.invoke() }) })
         if (collapse != null) TinyCollapse("Collapse video", Color.White, Color(0x88000000), Modifier.align(Alignment.BottomEnd), collapse)
         }
