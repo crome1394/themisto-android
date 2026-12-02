@@ -121,8 +121,18 @@ class PlaybackService : MediaLibraryService() {
         if (exo.playbackState == Player.STATE_READY || exo.playbackState == Player.STATE_BUFFERING) App.it.scope.launch { repo.episodes.position(id, pos) }
     }
 
-    private fun publish(playing: Boolean = exo.isPlaying || (exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING)) {
-        Now.update(this, currentId(), playing, exo.currentPosition, exo.duration.coerceAtLeast(0))
+    /**
+     * Tells the mini player and widget what's loaded. An empty player (a fresh service that never
+     * got an episode) keeps the remembered one paused; only [clear] forgets it, after the last episode ends.
+     */
+    private fun publish(playing: Boolean = exo.isPlaying || (exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING), clear: Boolean = false) {
+        val id = currentId()
+        if (id == null && !clear) {
+            val s = Now.load(this)
+            if (s.playing) Now.update(this, s.id.takeIf { it != 0L }, false, s.pos, s.dur)
+            return
+        }
+        Now.update(this, id, playing, exo.currentPosition, exo.duration.coerceAtLeast(0))
     }
 
     private val listener = object : Player.Listener {
@@ -197,7 +207,7 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             val next = if (prefs.playNext.value && !sleep) repo.nextAfter(id) else null
             repo.markPlayed(id, true)
-            if (next != null) play(next) else { exo.stop(); exo.clearMediaItems(); publish() }
+            if (next != null) play(next) else { exo.stop(); exo.clearMediaItems(); publish(clear = true) }
         }
     }
 
