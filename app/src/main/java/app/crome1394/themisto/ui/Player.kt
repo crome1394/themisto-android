@@ -98,12 +98,13 @@ fun PlayerScreen(nav: Nav) {
     val live = m?.currentMediaItem?.mediaId == "ep:${r.e.id}"
     val screen = rememberScreenMode(land)
     val controls = remember { mutableStateOf(true) }
-    // One video view, moved between layouts. Building a new one on every switch sometimes left the picture black.
-    val mc = m
-    val video = remember(mc) {
-        movableContentOf { mod: Modifier, full: Boolean ->
-            val spot by App.it.prefs.collapse.flow.collectAsState()
-            if (mc != null) Video(mc, mod, onTap = { controls.value = !controls.value }.takeIf { full },
+    // A fresh video view for each layout and rotation. Moving or resizing one while the screen turns
+    // sometimes left the picture black until the screen went off and on.
+    val video: @Composable (Modifier, Boolean) -> Unit = { mod, full ->
+        val spot by App.it.prefs.collapse.flow.collectAsState()
+        val mc = m
+        if (mc != null) key(full, land) {
+            Video(mc, mod, onTap = { controls.value = !controls.value }.takeIf { full },
                 collapse = { nav.back() }.takeIf { !full && spot == Collapse.VIDEO }) { wide -> if (full) screen.leave() else screen.enter(wide) }
         }
     }
