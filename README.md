@@ -10,11 +10,13 @@ Android Auto, and leaves out the rest. No account, no ads, no tracking.
 
 | Podcasts | Inbox | Queue | Player |
 |---|---|---|---|
-| ![Podcast grid](docs/images/podcasts.png) | ![Inbox](docs/images/inbox.png) | ![Queue](docs/images/queue.png) | ![Player](docs/images/player.png) |
+| ![Podcast grid](docs/images/podcasts.png) | ![Inbox grouped by podcast, one pinned](docs/images/inbox.png) | ![Queue](docs/images/queue.png) | ![Player with speed buttons and ruler](docs/images/player.png) |
 
-| Themes | Auto-download rules | About |
-|---|---|---|
-| ![Themes](docs/images/themes.png) | ![Auto-download](docs/images/auto-download.png) | ![About](docs/images/about.png) |
+| Dark | Auto-download by host | Themes | Widget |
+|---|---|---|---|
+| ![Dark mode](docs/images/dark.png) | ![Auto-download rules](docs/images/auto-download.png) | ![Themes](docs/images/themes.png) | ![Widget](docs/images/widget.png) |
+
+More in the [screenshot gallery](docs/screenshots.md).
 
 ## Features
 
@@ -46,6 +48,7 @@ Then open **+**, and search, paste a feed address, or import an OPML file from a
 
 | Document | About |
 |---|---|
+| [Screenshots](docs/screenshots.md) | Every screen, light and dark |
 | [User guide](docs/guide.md) | Inbox, queue, downloads, gestures and settings |
 | [Auto-download rules](docs/auto-download.md) | Picking episodes by host or phrase |
 | [Widget](docs/widget.md) | Placing and customizing it |
