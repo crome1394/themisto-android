@@ -58,11 +58,7 @@ class PlaybackService : MediaLibraryService() {
             .setSeekForwardIncrementMs(prefs.skipForward.value * 1000L)
             .build()
         exo.setPlaybackSpeed(prefs.speed.value)
-        // Lets the audio chip decode while the main processor sleeps, where the phone supports it.
-        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setAudioOffloadPreferences(
-            TrackSelectionParameters.AudioOffloadPreferences.Builder()
-                .setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED)
-                .setIsSpeedChangeSupportRequired(true).build()).build()
+        offload(true)
         exo.addListener(listener)
         session = MediaLibrarySession.Builder(this, SkipPlayer(exo), Library())
             .setSessionActivity(PendingIntent.getActivity(this, 0, MainActivity.intent(this, "player"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
@@ -95,6 +91,18 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private var sleepJob: Job? = null
+
+    /**
+     * Lets the audio chip decode while the main processor sleeps, where the phone supports it. Not
+     * for video episodes: showing the picture forces audio off the chip and hiding it moves it back,
+     * and each move rebuilds the audio output with a gap of most of a second.
+     */
+    private fun offload(on: Boolean) {
+        val mode = if (on) TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED else TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+        if (exo.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode == mode) return
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setAudioOffloadPreferences(
+            TrackSelectionParameters.AudioOffloadPreferences.Builder().setAudioOffloadMode(mode).setIsSpeedChangeSupportRequired(true).build()).build()
+    }
 
     override fun onGetSession(info: MediaSession.ControllerInfo) = session
 
@@ -200,6 +208,7 @@ class PlaybackService : MediaLibraryService() {
         val f = repo.feeds.get(r.e.feedId)
         feed = f
         outroFor = null
+        offload(!r.e.video)
         exo.setPlaybackSpeed(f?.speed?.takeIf { it > 0 } ?: prefs.speed.value)
     }
 
