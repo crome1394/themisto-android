@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased (0.1.0)
+## 0.1.0 (2026-12-01)
 
-First version: podcast grid with custom icons, inbox, queue, downloads, auto-download rules, grouping,
-sorting, grouping by day, pins, search, saved episodes, swipe actions, swipe between tabs, themes, full-screen video by double-tap, About screen, keep downloads by age, option to hide counts, per-podcast settings, audio and video playback, widget, Android Auto, OPML.
+First release.
+
+- **Podcasts:** icon grid, arranged by name or by hand, with chosen icons for feeds that lack one. Search
+  Apple's directory, paste a feed address, or import OPML. Private feeds with a login.
+- **Inbox and queue:** canceled downloads stay in the inbox to restart. Group by podcast, date range or
+  day; sort newest or oldest first; pin podcasts to the top; hold and drag to reorder.
+- **Downloads:** auto-download every episode or only those naming a host or phrase; keep downloads by
+  number or by age; save episodes to keep them.
+- **Playback:** audio and video, 0.5× to 3× speed buttons, seek bar with percent marks, sleep timer,
+  intro and outro skip. Full-screen video by double-tap; video keeps playing with the screen off.
+  Headset buttons, Android Auto, voice search; calls pause playback.
+- **Look and feel:** search pill and rounded cards, nine themes in light and dark, pure black, swipe
+  actions you choose, swipe between tabs, side rail when held sideways, option to hide counts.
+- **Widget:** transparency, colors, text, buttons and up next, set per widget.
