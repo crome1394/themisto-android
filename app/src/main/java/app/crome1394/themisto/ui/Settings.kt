@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.crome1394.themisto.App
 import app.crome1394.themisto.data.Collapse
+import app.crome1394.themisto.data.TabSwipe
 import app.crome1394.themisto.BuildConfig
 import app.crome1394.themisto.work.Work
 import kotlinx.coroutines.launch
@@ -41,6 +42,7 @@ fun SettingsScreen(nav: Nav) {
             Section("Podcasts grid") {
                 Choice("Columns", p.columns, listOf(2, 3, 4, 5).map { it to "$it" })
                 Choice("Order", p.gridByName, listOf(true to "By name", false to "My order"))
+                Choice("Swipe between tabs", p.tabSwipe, listOf(TabSwipe.BAR to "On the tab bar", TabSwipe.ANYWHERE to "Anywhere (no episode swipes)", TabSwipe.OFF to "Off"))
                 Toggle("Show names under icons", p.showTitles)
             }
             Section("Updates") {

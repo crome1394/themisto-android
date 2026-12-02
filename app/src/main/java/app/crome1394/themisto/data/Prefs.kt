@@ -5,6 +5,9 @@ import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+/** Where a sideways swipe changes tabs. ANYWHERE turns off swipes on episodes, which would compete. */
+object TabSwipe { const val OFF = 0; const val BAR = 1; const val ANYWHERE = 2 }
+
 object Collapse { const val OFF = 0; const val RIGHT = 1; const val LEFT = 2; const val VIDEO = 3 }
 
 /** Settings as flows over one SharedPreferences file. */
@@ -57,5 +60,6 @@ class Prefs(c: Context) {
     val listLeft = P("listLeft", 4)
     /** Where the small collapse button sits; see [Collapse]. */
     val collapse = P("collapse", Collapse.RIGHT)
+    val tabSwipe = P("tabSwipe", TabSwipe.BAR)
     val tab = P("tab", 0)
 }

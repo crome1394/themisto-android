@@ -154,6 +154,8 @@ class Swipe(val icon: ImageVector, val label: String, val run: () -> Unit)
  */
 @Composable
 fun Swipeable(right: Swipe?, left: Swipe?, content: @Composable () -> Unit) {
+    val tabs by App.it.prefs.tabSwipe.flow.collectAsState()
+    if (tabs == app.crome1394.themisto.data.TabSwipe.ANYWHERE) { Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) { content() }; return }
     val x = remember { Animatable(0f) }
     var w by remember { mutableIntStateOf(1) }
     var armed by remember { mutableStateOf(false) }

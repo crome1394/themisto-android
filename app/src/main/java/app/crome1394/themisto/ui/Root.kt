@@ -39,6 +39,10 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.crome1394.themisto.App
 import app.crome1394.themisto.data.Collapse
+import app.crome1394.themisto.data.TabSwipe
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.LocalConfiguration
 import app.crome1394.themisto.data.Group
 import app.crome1394.themisto.data.Row
 import app.crome1394.themisto.data.Sort
@@ -58,6 +62,8 @@ fun Root(nav: Nav) {
         val player = nav.stack.lastOrNull() == "player"
         // The player lies over the screen it was opened from, which shows as it's swiped away.
         val top = nav.stack.lastOrNull { it != "player" || !player }
+        // Phones held sideways have little height; the tabs move to the side.
+        val compact = LocalConfiguration.current.screenHeightDp < 480
         Scaffold(
             // Sideways, a three-button bar or camera cutout sits beside the content.
             modifier = (if (player) Modifier.clearAndSetSemantics {} else Modifier)
@@ -69,13 +75,14 @@ fun Root(nav: Nav) {
             bottomBar = {
                 Column {
                     MiniPlayer(nav)
-                    if (top == null) Tabs(nav) else Spacer(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding())
+                    if (top == null && !compact) Tabs(nav) else Spacer(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding())
                 }
             },
         ) { pad ->
-            Box(Modifier.padding(pad).consumeWindowInsets(pad).imePadding()) {
-                when {
-                    top == null -> when (nav.tab) { 0 -> PodcastsScreen(nav); 1 -> InboxScreen(nav); 2 -> QueueScreen(nav); else -> DownloadsScreen(nav) }
+            Row(Modifier.padding(pad).consumeWindowInsets(pad).imePadding()) {
+                if (compact && top == null) Rail(nav)
+                Box(Modifier.weight(1f)) { when {
+                    top == null -> TabPages(nav)
                     top == "add" -> AddScreen(nav)
                     top == "about" -> AboutScreen(nav)
                     top.startsWith("license/") -> LicenseScreen(nav, top.substringAfter('/'))
@@ -86,7 +93,7 @@ fun Root(nav: Nav) {
                     top.startsWith("feedset/") -> FeedSettingsScreen(nav, top.substringAfter('/').toLong())
                     top.startsWith("auto/") -> AutoScreen(nav, top.substringAfter('/').toLong())
                     top.startsWith("episode/") -> EpisodeScreen(nav, top.substringAfter('/').toLong())
-                }
+                } }
             }
         }
         if (player) SwipeDown({ nav.back() }) { PlayerScreen(nav) }
@@ -96,13 +103,50 @@ fun Root(nav: Nav) {
 @Composable
 private fun Tabs(nav: Nav) {
     val inbox by remember { App.it.repo.episodes.inboxCount() }.collectAsStateWithLifecycle(0)
-    NavigationBar {
-        listOf(Icons.Default.GridView to "Podcasts", Icons.Default.Inbox to "Inbox", Icons.AutoMirrored.Filled.QueueMusic to "Queue", Icons.Default.Download to "Downloads")
-            .forEachIndexed { i, (icon, label) ->
-                NavigationBarItem(nav.tab == i, { nav.tab = i }, {
-                    BadgedBox({ if (i == 1 && inbox > 0) Badge { Text("$inbox") } }) { Icon(icon, null) }
-                }, label = { Text(label) })
-            }
+    val mode by App.it.prefs.tabSwipe.flow.collectAsState()
+    NavigationBar(if (mode == TabSwipe.OFF) Modifier else Modifier.tabSwipe(nav), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        TAB_ITEMS.forEachIndexed { i, (icon, label) ->
+            NavigationBarItem(nav.tab == i, { nav.tab = i }, { BadgedBox({ if (i == 1 && inbox > 0) Badge { Text("$inbox") } }) { Icon(icon, null) } }, label = { Text(label) })
+        }
+    }
+}
+
+private val TAB_ITEMS = listOf(Icons.Default.GridView to "Podcasts", Icons.Default.Inbox to "Inbox", Icons.AutoMirrored.Filled.QueueMusic to "Queue", Icons.Default.Download to "Downloads")
+
+@Composable
+private fun Rail(nav: Nav) {
+    val inbox by remember { App.it.repo.episodes.inboxCount() }.collectAsStateWithLifecycle(0)
+    NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer, windowInsets = WindowInsets.statusBars) {
+        Spacer(Modifier.weight(1f))
+        TAB_ITEMS.forEachIndexed { i, (icon, label) ->
+            NavigationRailItem(nav.tab == i, { nav.tab = i }, { BadgedBox({ if (i == 1 && inbox > 0) Badge { Text("$inbox") } }) { Icon(icon, null) } }, label = { Text(label) })
+        }
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+/** A sideways swipe of 56dp moves one tab, in the swipe's direction. */
+@Composable
+private fun Modifier.tabSwipe(nav: Nav): Modifier {
+    val need = with(LocalDensity.current) { 56.dp.toPx() }
+    var moved by remember { mutableFloatStateOf(0f) }
+    val haptic = LocalHapticFeedback.current
+    val state = rememberDraggableState { moved += it }
+    return draggable(state, Orientation.Horizontal, onDragStarted = { moved = 0f }, onDragStopped = {
+        val to = (nav.tab + if (moved < -need) 1 else if (moved > need) -1 else 0).coerceIn(0, TAB_ITEMS.lastIndex)
+        if (to != nav.tab) { nav.tab = to; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    })
+}
+
+/** The four tabs, sliding in from the side they're on. */
+@Composable
+private fun TabPages(nav: Nav) {
+    val mode by App.it.prefs.tabSwipe.flow.collectAsState()
+    AnimatedContent(nav.tab, if (mode == TabSwipe.ANYWHERE) Modifier.tabSwipe(nav) else Modifier, transitionSpec = {
+        val dir = if (targetState > initialState) 1 else -1
+        (slideInHorizontally(tween(220)) { it / 5 * dir } + fadeIn(tween(220))) togetherWith (slideOutHorizontally(tween(180)) { -it / 5 * dir } + fadeOut(tween(160)))
+    }, label = "tabs") { t ->
+        when (t) { 0 -> PodcastsScreen(nav); 1 -> InboxScreen(nav); 2 -> QueueScreen(nav); else -> DownloadsScreen(nav) }
     }
 }
 
