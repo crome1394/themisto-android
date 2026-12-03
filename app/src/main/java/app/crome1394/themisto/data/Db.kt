@@ -9,6 +9,9 @@ object ArtKind { const val LETTER = 0; const val FEED = 1; const val CUSTOM = 2 
 /** Where a feed's new episodes go. */
 object Dest { const val INBOX = 0; const val QUEUE = 1; const val NOWHERE = 2 }
 
+/** What a [Feed] is: a podcast feed on the web, or a folder of files on the phone. */
+object Kind { const val FEED = 0; const val FOLDER = 1 }
+
 object Dl { const val NONE = 0; const val WAITING = 1; const val RUNNING = 2; const val DONE = 3; const val FAILED = 4; const val CANCELED = 5 }
 
 @Entity(indices = [Index("url", unique = true)])
@@ -47,7 +50,14 @@ data class Feed(
     val autoInclude: String = "",
     val autoExclude: String = "",
     val autoWhere: Int = AutoRule.TITLE or AutoRule.HOST or AutoRule.NOTES,
-)
+    @ColumnInfo(defaultValue = "0") val kind: Int = Kind.FEED,
+    /** A folder starts over after its last file. */
+    @ColumnInfo(defaultValue = "1") val loop: Boolean = true,
+    /** A folder's collapsed subfolders, one relative path per line; playing through skips them. */
+    @ColumnInfo(defaultValue = "") val collapsed: String = "",
+) {
+    val folder get() = kind == Kind.FOLDER
+}
 
 @Entity(
     indices = [Index("feedId", "guid", unique = true), Index("inbox"), Index("pubDate"), Index("dlState")],
@@ -76,7 +86,14 @@ data class Episode(
     val dlBytes: Long = 0,
     val dlTotal: Long = 0,
     val dlFile: String = "",
-)
+    /** A file's track number from its tags, for a folder's order; 0 when it has none. */
+    @ColumnInfo(defaultValue = "0") val track: Int = 0,
+) {
+    /** A file in one of the user's folders: never downloaded, and never deleted by Themisto. */
+    val local get() = mediaUrl.startsWith("file:")
+    /** Plays without the network. */
+    val ready get() = local || dlState == Dl.DONE
+}
 
 /** Show notes live apart from [Episode] so lists never load them. */
 @Entity(foreignKeys = [ForeignKey(Episode::class, ["id"], ["episodeId"], onDelete = ForeignKey.CASCADE)])
@@ -125,6 +142,8 @@ interface FeedDao {
     @Query("UPDATE Feed SET title=:title WHERE id=:id") suspend fun title(id: Long, title: String)
     @Query("UPDATE Feed SET url=:url, etag='', lastModified='' WHERE id=:id") suspend fun url(id: Long, url: String)
     @Query("UPDATE Feed SET speed=:speed WHERE id=:id") suspend fun speed(id: Long, speed: Float)
+    @Query("UPDATE Feed SET loop=:on WHERE id=:id") suspend fun loop(id: Long, on: Boolean)
+    @Query("UPDATE Feed SET collapsed=:paths WHERE id=:id") suspend fun collapsed(id: Long, paths: String)
     @Query("SELECT * FROM Feed WHERE user <> ''") fun withLogin(): Flow<List<Feed>>
     @Insert suspend fun insert(f: Feed): Long
     @Query("DELETE FROM Feed WHERE id = :id") suspend fun delete(id: Long)
@@ -187,6 +206,7 @@ interface EpisodeDao {
     @Query("UPDATE Episode SET played=1, positionMs=0, inbox=0 WHERE feedId=:feed") suspend fun allPlayed(feed: Long)
     @Query("SELECT id FROM Episode WHERE feedId=:feed") suspend fun ids(feed: Long): List<Long>
     @Query("SELECT id FROM Episode WHERE dlState = 1") suspend fun waiting(): List<Long>
+    @Query("DELETE FROM Episode WHERE feedId=:feed AND guid IN (:guids)") suspend fun gone(feed: Long, guids: List<String>)
 }
 
 @Dao
@@ -203,7 +223,7 @@ interface QueueDao {
     suspend fun edit(change: (List<Long>) -> List<Long>) = replace(change(ids()))
 }
 
-@Database(entities = [Feed::class, Episode::class, Notes::class, QueueItem::class], version = 3, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)])
+@Database(entities = [Feed::class, Episode::class, Notes::class, QueueItem::class], version = 4, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4)])
 abstract class Db : RoomDatabase() {
     abstract fun feeds(): FeedDao
     abstract fun episodes(): EpisodeDao
