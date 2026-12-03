@@ -27,6 +27,7 @@ import app.crome1394.themisto.App
 import app.crome1394.themisto.data.Dest
 import app.crome1394.themisto.data.Feed
 import app.crome1394.themisto.data.FeedSettings
+import app.crome1394.themisto.data.Folders
 import app.crome1394.themisto.play.PlaybackService
 import app.crome1394.themisto.widget.PlayerWidget
 import kotlinx.coroutines.launch
@@ -48,21 +49,21 @@ fun FeedSettingsScreen(nav: Nav, id: Long) {
     Column {
         Bar({ Text(f.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(nav) })
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Section("Feed") {
+            Section(if (f.folder) "Folder" else "Feed") {
                 Item("Name", f.title) { edit = "name" }
-                Item("Feed address", f.url, trailing = {
+                Item(if (f.folder) "Folder" else "Feed address", if (f.folder) Folders.dir(f).path else f.url, trailing = {
                     val c = androidx.compose.ui.platform.LocalContext.current
                     IconButton({
-                        c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Feed address", f.url))
+                        c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Feed address", if (f.folder) Folders.dir(f).path else f.url))
                         // Android 13 and later show their own confirmation.
                         if (Build.VERSION.SDK_INT < 33) scope.launch { snack.showSnackbar("Copied") }
-                    }) { Icon(Icons.Default.ContentCopy, "Copy feed address") }
-                }) { edit = "url" }
-                Item("Login", if (f.user.isEmpty()) "None" else f.user) { edit = "login" }
+                    }) { Icon(Icons.Default.ContentCopy, if (f.folder) "Copy folder path" else "Copy feed address") }
+                }) { if (!f.folder) edit = "url" }
+                if (!f.folder) Item("Login", if (f.user.isEmpty()) "None" else f.user) { edit = "login" }
                 Item("Icon", "Change") { icon = true }
             }
-            Section("New episodes") {
-                Flip("Check for new episodes", f.updates) { set(s.copy(updates = it)) }
+            Section(if (f.folder) "New files" else "New episodes") {
+                Flip(if (f.folder) "Look for new files" else "Check for new episodes", f.updates) { set(s.copy(updates = it)) }
                 Flip("Notify", f.notify) { set(s.copy(notify = it)) }
                 Pick("Put them in", f.dest, listOf(Dest.INBOX to "Inbox", Dest.QUEUE to "Queue", Dest.NOWHERE to "Neither")) { set(s.copy(dest = it)) }
             }
@@ -71,7 +72,7 @@ fun FeedSettingsScreen(nav: Nav, id: Long) {
                 Flip("Pin in the queue", f.pinQueue) { scope.launch { App.it.repo.feeds.pinQueue(id, it) } }
                 if (f.pinQueue) Text("Pinned episodes play first.", Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp), style = MaterialTheme.typography.bodySmall)
             }
-            Section("Downloads") {
+            if (!f.folder) Section("Downloads") {
                 Item("Automatic downloads", autoText(f).removePrefix("Auto-download: ").replaceFirstChar { it.uppercase() }) { nav.go("auto/$id") }
                 Pick("Keep downloads", f.keepDays, listOf(false to "By number", true to "By age")) { set(s.copy(keepDays = it, keep = 0)) }
                 if (f.keepDays) Pick("Published in the last", f.keep, listOf(0 to "Keep all", 1 to "1 day", 2 to "2 days", 3 to "3 days", 7 to "7 days", 14 to "14 days", 30 to "30 days", 60 to "60 days")) { set(s.copy(keep = it)); scope.launch { App.it.repo.trim(id) } }

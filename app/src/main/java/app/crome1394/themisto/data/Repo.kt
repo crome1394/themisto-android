@@ -89,6 +89,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     }
 
     suspend fun refresh(f: Feed): List<String> = withContext(Dispatchers.IO) {
+        if (f.folder) return@withContext scan(f)
         try {
             val got = fetch(f.url, f.etag, f.lastModified, f.user, f.pass)
             val fresh = if (got == null) { feeds.checked(f.id, now(), ""); emptyList() }
@@ -102,6 +103,52 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
             feeds.checked(f.id, now(), e.message ?: e.javaClass.simpleName)
             emptyList()
         }
+    }
+
+    // ---- Folders
+
+    /** Adds a folder of the user's own files, or returns the one already there. */
+    suspend fun addFolder(dir: File): Feed = withContext(Dispatchers.IO) {
+        val url = Folders.url(dir)
+        feeds.byUrl(url)?.let { return@withContext it }
+        if (!dir.isDirectory) throw IOException("That folder can't be read")
+        // New files stay out of the inbox; a folder is played from its own page.
+        val id = feeds.insert(Feed(url = url, title = dir.name.ifEmpty { "Folder" }, kind = Kind.FOLDER, dest = Dest.NOWHERE, notify = false, sort = feeds.lastSort() + 1))
+        scan(feeds.get(id)!!, first = true)
+        feeds.get(id)!!
+    }
+
+    /** Brings a folder's episodes in line with its files; returns titles of new ones. Never changes a file. */
+    private suspend fun scan(f: Feed, first: Boolean = false): List<String> = withContext(Dispatchers.IO) {
+        val dir = Folders.dir(f)
+        if (!dir.isDirectory || !dir.canRead()) {
+            feeds.checked(f.id, now(), if (!Storage.shared()) "Themisto needs All files access to read this folder (Settings, Downloads, Download folder)" else "The folder is gone or can't be read")
+            return@withContext emptyList()
+        }
+        val files = Folders.list(dir)
+        val known = episodes.guids(f.id).toHashSet()
+        val gone = known - files.map { it.rel }.toSet()
+        if (gone.isNotEmpty()) gone.chunked(500).forEach { episodes.gone(f.id, it) }
+        val fresh = ArrayList<String>()
+        for (x in files) {
+            if (x.rel in known) continue
+            val t = Folders.tags(x.file)
+            val eid = episodes.insert(Episode(feedId = f.id, guid = x.rel, title = t.title, pubDate = x.file.lastModified(), mediaUrl = Uri.fromFile(x.file).toString(),
+                mime = Folders.mime(x.file), video = x.video, author = t.artist, durationMs = t.durationMs, track = t.track, inbox = f.dest == Dest.INBOX && !first))
+            if (eid <= 0) continue
+            if (!first) { fresh += t.title; if (f.dest == Dest.QUEUE) enqueue(eid) }
+        }
+        feeds.checked(f.id, now(), "")
+        if (f.artKind != ArtKind.CUSTOM && (first || f.artKind == ArtKind.LETTER || fresh.isNotEmpty())) {
+            val b = Folders.cover(dir, files)?.let { Art.decode(it) }
+            if (b != null) setArt(f.id, b, ArtKind.FEED) else if (f.artVersion == 0L) setArt(f.id, Art.letter(f.title), ArtKind.LETTER)
+        }
+        fresh
+    }
+
+    suspend fun toggleCollapsed(f: Feed, section: String) {
+        val now = Folders.collapsed(f)
+        feeds.collapsed(f.id, (if (section in now) now - section else now + section).sorted().joinToString("\n"))
     }
 
     private class Got(val feed: ParsedFeed, val etag: String, val lastModified: String)
@@ -171,7 +218,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     }
 
     suspend fun exportOpml(uri: Uri) = withContext(Dispatchers.IO) {
-        c.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Opml.write(feeds.all(prefs.gridByName.value)).toByteArray()) }
+        c.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Opml.write(feeds.all(prefs.gridByName.value).filter { f -> !f.folder }).toByteArray()) }
     }
 
     // ---- Feed settings
@@ -263,8 +310,14 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
 
     suspend fun dequeue(id: Long) = queue.edit { it - id }
 
-    /** The episode after [id] in the queue, or the first other one. */
-    suspend fun nextAfter(id: Long?): Long? {
+    /**
+     * What plays after [id]. A file from a folder that isn't in the queue goes on through its folder;
+     * anything else goes to the next in the queue, or the first other one, when [queue] allows.
+     */
+    suspend fun nextAfter(id: Long?, queue: Boolean = true): Long? {
+        val r = id?.let { episodes.row(it) }
+        if (r != null && !r.queued) feeds.get(r.e.feedId)?.takeIf { it.folder }?.let { f -> return Folders.next(episodes.forFeed(f.id).first(), r.e.id, f) }
+        if (!queue) return null
         val ids = queueRows().first().map { it.e.id }
         val i = ids.indexOf(id)
         return ids.getOrNull(i + 1) ?: ids.firstOrNull { it != id }
@@ -272,7 +325,9 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
 
     suspend fun started(id: Long) = db.withTransaction {
         episodes.started(id, now())
-        queue.edit { if (id in it) it else listOf(id) + it }
+        // A folder's files play through their folder; they join the queue only when put there.
+        val local = episodes.row(id)?.e?.local == true
+        if (!local) queue.edit { if (id in it) it else listOf(id) + it }
     }
 
     suspend fun markPlayed(id: Long, on: Boolean) {
@@ -352,6 +407,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     }
 
     suspend fun download(id: Long) {
+        if (episodes.row(id)?.e?.local == true) return
         if (episodes.dlWait(id) > 0) Work.startDownload(c, id, prefs.mobileDownloads.value)
     }
 

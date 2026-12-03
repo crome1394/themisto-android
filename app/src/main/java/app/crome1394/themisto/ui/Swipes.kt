@@ -42,7 +42,7 @@ fun swipeFor(act: SwipeAct, r: Row): Swipe? {
             scope.launch { repo.enqueue(id) }
             undo("Added to queue", { repo.dequeue(id); repo.episodes.setInbox(id, r.e.inbox) })
         }
-        SwipeAct.DOWNLOAD -> when (r.e.dlState) {
+        SwipeAct.DOWNLOAD -> if (r.e.local) null else when (r.e.dlState) {
             Dl.DONE -> null
             Dl.WAITING, Dl.RUNNING -> Swipe(Icons.Default.Close, "Cancel download") { scope.launch { repo.cancelDownload(id) } }
             else -> Swipe(Icons.Default.Download, "Download") { scope.launch { repo.download(id) } }

@@ -107,6 +107,26 @@ class DataTest {
         assertEquals(listOf("B", "A", "Z"), titles(Sort.TITLE_ZA, Group.DATE, d))
     }
 
+    @Test fun folders() {
+        var n = 0L
+        fun row(rel: String, track: Int = 0) = Row(Episode(id = ++n, feedId = 1, guid = rel, title = rel, pubDate = 0, mediaUrl = "file:///m/$rel", mime = "", video = false, track = track), "M", 0, false)
+        val l = listOf(row("Disc 2/01 b.flac"), row("Lecture 10.mp3"), row("Disc 1/x.flac", 2), row("Lecture 2.mp3"), row("Disc 1/y.flac", 1), row("Disc 10/a.mp3"))
+        fun titles(rows: List<Row>) = rows.map { it.e.guid }
+        assertEquals("top first, numbers as numbers, then track numbers within a subfolder",
+            listOf("Lecture 2.mp3", "Lecture 10.mp3", "Disc 1/y.flac", "Disc 1/x.flac", "Disc 2/01 b.flac", "Disc 10/a.mp3"), titles(Folders.order(l)))
+        fun id(rel: String) = l.first { it.e.guid == rel }.e.id
+        fun rel(id: Long?) = l.firstOrNull { it.e.id == id }?.e?.guid
+        val f = Feed(url = "file:///m", title = "M", kind = Kind.FOLDER)
+        assertEquals("Disc 1/x.flac", rel(Folders.next(l, id("Disc 1/y.flac"), f)))
+        assertEquals("starts over", "Lecture 2.mp3", rel(Folders.next(l, id("Disc 10/a.mp3"), f)))
+        assertNull("stops without repeat", Folders.next(l, id("Disc 10/a.mp3"), f.copy(loop = false)))
+        val c = f.copy(collapsed = "Disc 1\nDisc 2")
+        assertEquals("collapsed subfolders are skipped", "Disc 10/a.mp3", rel(Folders.next(l, id("Lecture 10.mp3"), c)))
+        assertEquals("and left when playing one of them", "Disc 10/a.mp3", rel(Folders.next(l, id("Disc 1/y.flac"), c)))
+        assertEquals("", Folders.section("top.mp3"))
+        assertEquals("Extras/Bonus", Folders.section("Extras/Bonus/a.mp3"))
+    }
+
     @Test fun safeFileNames() {
         assertEquals("AC DC Live at 9 30", Storage.clean("AC/DC: Live at 9:30?"))
         assertEquals("Hidden", Storage.clean("..Hidden.."))

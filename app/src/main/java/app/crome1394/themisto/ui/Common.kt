@@ -235,7 +235,8 @@ fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, showHost: Boolean = f
                     Row(verticalAlignment = Alignment.Top) {
                         Text(lead ?: r.e.title, Modifier.weight(1f), maxLines = if (lead == null) 2 else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge, fontWeight = weight)
                         Row(Modifier.padding(start = 8.dp, top = 3.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                            Text(day(r.e.pubDate), style = MaterialTheme.typography.labelMedium, color = if (r.e.inbox) cs.primary else cs.onSurfaceVariant)
+                            // A file's date says when it was copied, not anything about it.
+                            if (!r.e.local) Text(day(r.e.pubDate), style = MaterialTheme.typography.labelMedium, color = if (r.e.inbox) cs.primary else cs.onSurfaceVariant)
                             if (r.e.inbox) Box(Modifier.size(8.dp).background(cs.primary, CircleShape))
                         }
                     }
@@ -250,7 +251,7 @@ fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, showHost: Boolean = f
             DropdownMenu(menu, { menu = false }) {
                 val c = LocalContext.current
                 @Composable fun item(t: String, f: suspend () -> Unit) = DropdownMenuItem({ Text(t) }, { menu = false; scope.launch { f() } })
-                if (r.e.dlState != Dl.DONE) item("Stream") { App.it.link.play(r.e.id) }
+                if (!r.e.ready) item("Stream") { App.it.link.play(r.e.id) }
                 if (!r.queued) item("Add to queue") { repo.enqueue(r.e.id) }
                 val plain by produceState(false) { value = repo.queueIsPlain() }
                 if (plain) item("Play next") { repo.enqueue(r.e.id, next = true) }
@@ -259,7 +260,7 @@ fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, showHost: Boolean = f
                 if (r.queued) item(if (r.pinQueue) "Unpin podcast in queue" else "Pin podcast in queue") { repo.feeds.pinQueue(r.e.feedId, !r.pinQueue) }
                 if (r.e.inbox) item("Remove from inbox") { repo.episodes.setInbox(r.e.id, false) } else item("Put in inbox") { repo.episodes.setInbox(r.e.id, true) }
                 item(if (r.e.played) "Mark unplayed" else "Mark played") { repo.markPlayed(r.e.id, !r.e.played) }
-                when (r.e.dlState) {
+                if (!r.e.local) when (r.e.dlState) {
                     Dl.DONE -> item("Delete download") { repo.removeDownload(r.e.id) }
                     Dl.WAITING, Dl.RUNNING -> item("Cancel download") { repo.cancelDownload(r.e.id) }
                     else -> item("Download") { repo.download(r.e.id) }
@@ -297,7 +298,7 @@ fun RowButton(r: Row, playing: Boolean) {
     val repo = App.it.repo
     val id = r.e.id
     when {
-        r.e.dlState == Dl.DONE || playing -> IconButton({ App.it.link.toggle(id) }) {
+        r.e.ready || playing -> IconButton({ App.it.link.toggle(id) }) {
             Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play")
         }
         r.e.dlState == Dl.WAITING || r.e.dlState == Dl.RUNNING -> IconButton({ scope.launch { repo.cancelDownload(id) } }) {

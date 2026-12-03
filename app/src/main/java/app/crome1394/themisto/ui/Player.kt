@@ -345,19 +345,19 @@ fun EpisodeScreen(nav: Nav, id: Long) {
         Bar({}, navigationIcon = { BackButton(nav) }, actions = {
             if (r.e.dlState == Dl.DONE) IconButton({ export.launch(r.e.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "").take(80) + "." + r.e.dlFile.substringAfterLast('.')) }) { Icon(Icons.Default.SaveAlt, "Save file to phone") }
             IconButton({ scope.launch { App.it.repo.episodes.setSaved(id, !r.e.saved) } }) { Icon(if (r.e.saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, if (r.e.saved) "Remove from saved" else "Save") }
-            IconButton({ share(c, r) }) { Icon(Icons.Default.Share, "Share") } })
+            if (!r.e.local) IconButton({ share(c, r) }) { Icon(Icons.Default.Share, "Share") } })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
             Row(Modifier.clickable { nav.go("feed/${r.e.feedId}") }, verticalAlignment = Alignment.CenterVertically) {
                 FeedArt(r.e.feedId, r.artVersion, Modifier.size(64.dp))
                 Column(Modifier.padding(start = 12.dp)) {
                     Text(r.feedTitle, color = MaterialTheme.colorScheme.primary)
-                    Text(listOfNotNull(day(r.e.pubDate), length(r.e.durationMs).takeIf { r.e.durationMs > 0 }, r.e.author.takeIf { it.isNotEmpty() }).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                    Text(listOfNotNull(if (r.e.local) null else day(r.e.pubDate), length(r.e.durationMs).takeIf { r.e.durationMs > 0 }, r.e.author.takeIf { it.isNotEmpty() }).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                 }
             }
             Text(r.e.title, style = MaterialTheme.typography.headlineSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button({ App.it.link.toggle(id) }) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(if (playing) "Pause" else if (r.e.dlState == Dl.DONE) "Play" else "Stream") }
-                if (r.e.dlState != Dl.DONE) RowButton(r, false)
+                Button({ App.it.link.toggle(id) }) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(if (playing) "Pause" else if (r.e.ready) "Play" else "Stream") }
+                if (!r.e.ready) RowButton(r, false)
                 IconButton({ scope.launch { if (r.queued) App.it.repo.dequeue(id) else App.it.repo.enqueue(id) } }) {
                     Icon(if (r.queued) Icons.Default.PlaylistRemove else Icons.AutoMirrored.Filled.PlaylistAdd, if (r.queued) "Remove from queue" else "Add to queue")
                 }

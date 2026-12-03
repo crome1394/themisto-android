@@ -226,7 +226,7 @@ class PlaybackService : MediaLibraryService() {
         val sleep = Sleep.at.value == Sleep.END_OF_EPISODE
         if (sleep) Sleep.at.value = Sleep.OFF
         scope.launch {
-            val next = if (prefs.playNext.value && !sleep) repo.nextAfter(id) else null
+            val next = if (!sleep) repo.nextAfter(id, queue = prefs.playNext.value) else null
             repo.markPlayed(id, true)
             if (next != null) play(next) else { exo.stop(); exo.clearMediaItems(); publish(clear = true) }
         }
