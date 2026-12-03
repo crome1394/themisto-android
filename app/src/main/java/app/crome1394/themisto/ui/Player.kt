@@ -40,7 +40,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -52,10 +51,8 @@ import app.crome1394.themisto.data.Dl
 import app.crome1394.themisto.play.Now
 import app.crome1394.themisto.play.PlaybackService
 import app.crome1394.themisto.play.Sleep
-import app.crome1394.themisto.play.videoShown
 import app.crome1394.themisto.widget.PlayerWidget
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -284,10 +281,6 @@ private fun Video(m: MediaController, modifier: Modifier, onTap: (() -> Unit)? =
         val l = object : Player.Listener { override fun onVideoSizeChanged(v: VideoSize) { ratio = ratio(v) } }
         m.addListener(l)
         onDispose { m.removeListener(l) }
-    }
-    LifecycleStartEffect(m) {
-        videoShown.update { it + 1 }
-        onStopOrDispose { videoShown.update { it - 1 } }
     }
     val tap by rememberUpdatedState(onTap)
     val double by rememberUpdatedState(onDouble)

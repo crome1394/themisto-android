@@ -70,7 +70,7 @@ class PlaybackService : MediaLibraryService() {
         // a paused player holds no wake lock, so waiting costs nothing.
         setForegroundServiceTimeoutMs(PAUSED_CONTROLS_MS)
         scope.launch {
-            videoShown.collectLatest { n ->
+            appShown.collectLatest { n ->
                 // A rotation swaps surfaces; don't drop the picture for that moment.
                 if (n == 0) delay(700)
                 exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, n == 0).build()

@@ -16,6 +16,8 @@ import app.crome1394.themisto.ui.ThemistoTheme
 import app.crome1394.themisto.ui.Nav
 import app.crome1394.themisto.ui.Root
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.update
+import app.crome1394.themisto.play.appShown
 
 class MainActivity : ComponentActivity() {
     private val nav = Nav()
@@ -58,8 +60,8 @@ class MainActivity : ComponentActivity() {
         if (url != null) { nav.prefill = url; nav.stack.clear(); nav.stack.add("add") }
     }
 
-    override fun onStart() { super.onStart(); lifecycleScope.launch { runCatching { App.it.link.open() } } }
-    override fun onStop() { App.it.link.close(); App.it.prefs.tab.value = nav.tab; super.onStop() }
+    override fun onStart() { super.onStart(); appShown.update { it + 1 }; lifecycleScope.launch { runCatching { App.it.link.open() } } }
+    override fun onStop() { appShown.update { it - 1 }; App.it.link.close(); App.it.prefs.tab.value = nav.tab; super.onStop() }
 
     companion object {
         fun intent(c: Context, route: String): Intent = Intent(c, MainActivity::class.java).setAction("route:$route").putExtra("route", route)

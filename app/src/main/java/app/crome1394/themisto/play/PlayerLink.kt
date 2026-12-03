@@ -41,8 +41,13 @@ object Now {
     }
 }
 
-/** How many video surfaces are on screen. With none, the service stops decoding the picture and plays on as audio. */
-val videoShown = MutableStateFlow(0)
+/**
+ * How many of the app's screens are visible. With none, the service stops decoding the picture and
+ * plays on as audio. Counted per screen rather than per video view: turning the picture back on
+ * reloads from the current position, a pause of most of a second, so it mustn't happen on every
+ * expand of the mini player.
+ */
+val appShown = MutableStateFlow(0)
 
 /** The screens' connection to the playback service; open only while a screen is showing. */
 class PlayerLink(private val c: Context) {
