@@ -63,8 +63,9 @@ and never changes or deletes anything in it; Remove folder only takes it out of 
 | New files | Show up when you open the folder, refresh it, or at the regular check. They stay out of the inbox unless the folder's settings say otherwise |
 | Formats | MP3, FLAC, M4A, M4B, AAC, OGG, Opus, WAV, and MP4, WebM or MKV video |
 
-Titles, artists and track numbers come from the files' tags, or the file name. The icon is a
-`cover.jpg` or `folder.jpg` in the folder, or a picture inside the first files.
+Titles, artists and track numbers come from the files' tags, or the file name. Each file shows its
+own cover when it has one. The folder's icon is a `cover.jpg` or `folder.jpg` in the folder, or else a
+record lettered with the folder's initial, which also stands in for files without a cover.
 
 ## Podcast settings
 
