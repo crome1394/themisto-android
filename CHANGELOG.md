@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-02)
 
 - Sort the inbox and queue by title, A–Z or Z–A. Numbers in titles sort as numbers.
 - Downloads can go to a Themisto folder beside Download and Documents, sorted by podcast and visible in
