@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Folders: add a folder of your own music, lectures or episodes from Add podcast. Subfolders can be
+  collapsed to skip them, and repeat starts the folder over. Reads MP3, FLAC, M4A, OGG and Opus.
+
 ## 0.1.2 (2026-12-02)
 
 - Sort the inbox and queue by title, A–Z or Z–A. Numbers in titles sort as numbers.

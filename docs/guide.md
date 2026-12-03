@@ -47,6 +47,24 @@ folder (Android 11 and later). Then they go to a **Themisto** folder beside Down
 folder per podcast, named by date and title, and the ones you already had move there. A `.nomedia` file
 keeps them out of music and gallery apps. Files there stay if Themisto is uninstalled.
 
+## Folders
+
+Add podcast, **Add a folder** turns a folder on the phone into a tile: music, lectures, or episodes
+from shows without a feed. It needs All files access (Android 11 and later). Themisto reads the folder
+and never changes or deletes anything in it; Remove folder only takes it out of Themisto.
+
+| | |
+|---|---|
+| Order | Files at the top of the folder first, then each subfolder. By track number from the tags, then by name, where "Lecture 2" comes before "Lecture 10" |
+| Subfolders | Each has a heading. Tap it to collapse it; playing through skips collapsed subfolders |
+| Playing | A file plays on through its folder, not the queue. Add a file to the queue to play it with your podcasts |
+| Repeat | The button at the top. On, the folder starts over after its last file; off, it stops |
+| New files | Show up when you open the folder, refresh it, or at the regular check. They stay out of the inbox unless the folder's settings say otherwise |
+| Formats | MP3, FLAC, M4A, M4B, AAC, OGG, Opus, WAV, and MP4, WebM or MKV video |
+
+Titles, artists and track numbers come from the files' tags, or the file name. The icon is a
+`cover.jpg` or `folder.jpg` in the folder, or a picture inside the first files.
+
 ## Podcast settings
 
 Open a podcast and tap the sliders icon.

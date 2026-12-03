@@ -26,6 +26,7 @@ More in the [screenshot gallery](docs/screenshots.md).
 | **Pins** | Keep chosen podcasts at the top of the inbox or queue. |
 | **Inbox** | New episodes wait here. A canceled or failed download stays, ready to restart where it stopped. |
 | **Queue** | Hold and drag to reorder. Group by podcast or date, sort by date or title; it plays in the order shown. |
+| **Folders** | Your own music, lectures or episodes from a folder on the phone, under one tile. Collapse subfolders to skip them; repeat starts over. MP3, FLAC, M4A, OGG, Opus. |
 | **Auto-download** | Every episode, or only those that mention a host or phrase, with a live preview. |
 | **Playback** | 0.5× to 3×, a seek bar with percent marks, sleep timer, skip intro and outro. |
 | **Video** | Double-tap for full screen. Keeps playing with the screen off. |
