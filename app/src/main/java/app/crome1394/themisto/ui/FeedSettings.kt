@@ -1,11 +1,15 @@
 package app.crome1394.themisto.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -46,7 +50,14 @@ fun FeedSettingsScreen(nav: Nav, id: Long) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Section("Feed") {
                 Item("Name", f.title) { edit = "name" }
-                Item("Feed address", f.url) { edit = "url" }
+                Item("Feed address", f.url, trailing = {
+                    val c = androidx.compose.ui.platform.LocalContext.current
+                    IconButton({
+                        c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Feed address", f.url))
+                        // Android 13 and later show their own confirmation.
+                        if (Build.VERSION.SDK_INT < 33) scope.launch { snack.showSnackbar("Copied") }
+                    }) { Icon(Icons.Default.ContentCopy, "Copy feed address") }
+                }) { edit = "url" }
                 Item("Login", if (f.user.isEmpty()) "None" else f.user) { edit = "login" }
                 Item("Icon", "Change") { icon = true }
             }
@@ -93,7 +104,7 @@ private val SECONDS = listOf(0 to "Nothing") + listOf(10, 15, 20, 30, 45, 60, 90
 private fun none() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
 @Composable
-private fun Item(t: String, v: String, click: () -> Unit) = ListItem({ Text(t) }, Modifier.clickable(onClick = click), supportingContent = { Text(v, maxLines = 2, overflow = TextOverflow.Ellipsis) }, colors = none())
+private fun Item(t: String, v: String, trailing: (@Composable () -> Unit)? = null, click: () -> Unit) = ListItem({ Text(t) }, Modifier.clickable(onClick = click), supportingContent = { Text(v, maxLines = 2, overflow = TextOverflow.Ellipsis) }, trailingContent = trailing, colors = none())
 
 @Composable
 private fun Flip(t: String, v: Boolean, set: (Boolean) -> Unit) = ListItem({ Text(t) }, Modifier.clickable { set(!v) }, trailingContent = { Switch(v, set) }, colors = none())
