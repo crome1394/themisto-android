@@ -242,10 +242,18 @@ class PlaybackService : MediaLibraryService() {
 
     private fun skipToNext() { scope.launch { repo.nextAfter(currentId())?.let { save(); play(it) } } }
 
-    /** A few seconds in, back to the start; otherwise the file before, in a folder. */
+    /**
+     * In a folder: a few seconds in, back to the start, otherwise the file before. A podcast goes back
+     * to the unfinished episode played before it, where it was left; it never loses its own place.
+     */
     private fun skipToPrevious() {
-        if (exo.currentPosition > 3000) { exo.seekTo(0); return }
-        scope.launch { repo.previousBefore(currentId())?.let { save(); play(it) } ?: exo.seekTo(0) }
+        val id = currentId()
+        scope.launch {
+            if (repo.inFolder(id)) {
+                if (exo.currentPosition > 3000) exo.seekTo(0)
+                else repo.previousBefore(id)?.let { save(); play(it) } ?: exo.seekTo(0)
+            } else repo.episodes.before(id ?: 0).first()?.let { save(); play(it) }
+        }
     }
 
     /**

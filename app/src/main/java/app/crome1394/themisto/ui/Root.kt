@@ -197,7 +197,7 @@ private fun MiniControls(now: Now.State, folder: Boolean) {
     var pos by clock.pos
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         SeekBar(pos, clock.dur.longValue) { pos = it; m?.seekTo(it) }
-        Transport(m, now.playing, now.id, 52, next = true, previous = folder)
+        Transport(m, now.playing, now.id, 52, folder = folder)
         SpeedRow(m)
     }
 }
