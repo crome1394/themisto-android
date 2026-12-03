@@ -1,12 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-02)
 
 - Folders: add a folder of your own music, lectures or episodes from Add podcast. Subfolders can be
   collapsed to skip them, and repeat starts the folder over. Reads MP3, FLAC, M4A, OGG and Opus.
 - Songs show their own covers; folders get a designed record icon instead of one song's cover.
 - Collapse all and Expand all for a folder's subfolders.
-- Previous and next buttons for a folder's files. Previous restarts a song a few seconds in.
+- Previous and next buttons on the player and mini player. For a podcast, Previous goes back to the
+  unfinished episode played before, where you left it; for a folder, to the file before, or the start
+  of this one a few seconds in. They replace the separate Next in queue button.
 
 ## 0.1.2 (2026-12-02)
 

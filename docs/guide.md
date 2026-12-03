@@ -91,6 +91,12 @@ pinned episodes in the queue play first.
 
 ## Player
 
+| Button | Podcast | Folder file |
+|---|---|---|
+| Previous | Back to the unfinished episode you played before this one, where you left it. Press again to come back. Greyed out when there's none | The file before. More than 3 seconds in, the start of this one |
+| Rewind, forward | The seconds set in Settings, Playback | The same |
+| Next | Next in the queue | The next file in the folder |
+
 The small arrow at the bottom right collapses the player with one thumb. Settings, Playback can move it
 to the left, onto the video, or turn it off. Sideways, the tabs move to a rail at the left.
 
