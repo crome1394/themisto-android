@@ -107,6 +107,13 @@ class DataTest {
         assertEquals(listOf("B", "A", "Z"), titles(Sort.TITLE_ZA, Group.DATE, d))
     }
 
+    @Test fun safeFileNames() {
+        assertEquals("AC DC Live at 9 30", Storage.clean("AC/DC: Live at 9:30?"))
+        assertEquals("Hidden", Storage.clean("..Hidden.."))
+        assertEquals("a b", Storage.clean("a\t\n b"))
+        assertEquals(80, Storage.clean("x".repeat(200)).length)
+    }
+
     @Test fun byDay() {
         val today = java.time.LocalDate.of(2026, 12, 1)
         assertEquals("Today", Group.day(today, today)); assertEquals("Yesterday", Group.day(today.minusDays(1), today))

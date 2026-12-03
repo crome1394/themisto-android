@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Sort the inbox and queue by title, A–Z or Z–A. Numbers in titles sort as numbers.
+- Downloads can go to a Themisto folder beside Download and Documents, sorted by podcast and visible in
+  Files (Settings, Downloads, Download folder; needs All files access). Earlier downloads move there.
+- Copy button beside a podcast's feed address.
+- Expanding or collapsing a video no longer pauses or skips ahead.
 
 ## 0.1.1 (2026-12-02)
 

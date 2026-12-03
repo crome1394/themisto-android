@@ -148,9 +148,9 @@ class DownloadWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                 if (total > 0 && have < total) throw IOException("Connection closed early")
                 val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
                     ?: url.substringBefore('?').substringAfterLast('.', "").takeIf { it.length in 2..4 } ?: "mp3"
-                val out = repo.mediaFile(id, ext)
                 currentCoroutineContext().ensureActive()
-                if (!part.renameTo(out)) throw IOException("Couldn't save the file")
+                val row = repo.episodes.row(id) ?: throw CancellationException("Gone")
+                val out = repo.finish(part, row, ext) ?: throw IOException("Couldn't save the file")
                 if (repo.episodes.dlDone(id, out.path, have) == 0) out.delete()
                 else {
                     if (App.it.prefs.queueDownloads.value) repo.enqueue(id)

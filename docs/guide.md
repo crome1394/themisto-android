@@ -42,6 +42,11 @@ and sorts (my order, newest or oldest first, or by title A–Z or Z–A, where "
 | **Save** (bookmark) | Keeps the episode under Downloads, Saved. Its download isn't deleted after playing |
 | **Save file to phone** | Copies a finished download anywhere on the phone, from the show notes screen |
 
+Downloads are private to Themisto until you allow All files access from Settings, Downloads, Download
+folder (Android 11 and later). Then they go to a **Themisto** folder beside Download and Documents, one
+folder per podcast, named by date and title, and the ones you already had move there. A `.nomedia` file
+keeps them out of music and gallery apps. Files there stay if Themisto is uninstalled.
+
 ## Podcast settings
 
 Open a podcast and tap the sliders icon.

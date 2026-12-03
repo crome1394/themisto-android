@@ -24,6 +24,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
+import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -73,7 +74,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     }
 
     suspend fun unsubscribe(id: Long) = withContext(Dispatchers.IO) {
-        for (e in episodes.ids(id)) { Work.stopDownload(c, e); deleteFiles(e) }
+        for (e in episodes.ids(id)) { Work.stopDownload(c, e); deleteFiles(e, episodes.row(e)?.e?.dlFile.orEmpty()) }
         feeds.delete(id)
         Art.file(c, id).delete()
     }
@@ -299,8 +300,56 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
     // ---- Downloads
 
     private val dir get() = File(c.getExternalFilesDir(null) ?: c.filesDir, "episodes").apply { mkdirs() }
+
+    /** Partial downloads stay private, so a canceled one can resume and Files never shows half an episode. */
     fun partFile(id: Long) = File(dir, "$id.part")
-    fun mediaFile(id: Long, ext: String) = File(dir, "$id.$ext")
+
+    /**
+     * Where a finished download goes: Themisto/<podcast>/<date> <title> at the top of the phone's
+     * storage once All files access is allowed (Android 11 and later), otherwise the private folder.
+     */
+    fun mediaFile(r: Row, ext: String): File {
+        if (!Storage.shared()) return File(dir, "${r.e.id}.$ext")
+        val d = File(Storage.root(), Storage.clean(r.feedTitle).ifEmpty { "Podcast" })
+        val base = (Storage.day(r.e.pubDate) + " " + Storage.clean(r.e.title)).trim().take(120)
+        val f = File(d, "$base.$ext")
+        return if (f.exists()) File(d, "$base (${r.e.id}).$ext") else f
+    }
+
+    /** Moves a file, copying when the two folders are on different file systems. */
+    private fun move(from: File, to: File): Boolean {
+        to.parentFile?.mkdirs()
+        if (from.renameTo(to)) return true
+        return try {
+            from.inputStream().use { i -> to.outputStream().use { o -> i.copyTo(o) } }
+            from.delete(); true
+        } catch (e: IOException) { to.delete(); false }
+    }
+
+    /** Puts a finished part file in its place; the file it ended up as, or null. */
+    fun finish(part: File, r: Row, ext: String): File? {
+        if (Storage.shared()) Storage.prepare()
+        val out = mediaFile(r, ext)
+        return if (move(part, out)) out else if (out.parentFile != dir && move(part, File(dir, "${r.e.id}.$ext"))) File(dir, "${r.e.id}.$ext") else null
+    }
+
+    private val moving = kotlinx.coroutines.sync.Mutex()
+
+    /** Once the Themisto folder can be used, moves downloads made before into it. Safe to call often. */
+    suspend fun moveDownloads() = withContext(Dispatchers.IO) {
+        if (!Storage.shared() || moving.isLocked) return@withContext
+        moving.withLock {
+            Storage.prepare()
+            val private = dir.path + File.separator
+            for (r in episodes.downloads().first()) {
+                if (r.e.dlState != Dl.DONE || !r.e.dlFile.startsWith(private)) continue
+                val from = File(r.e.dlFile)
+                if (!from.exists()) continue
+                val to = mediaFile(r, from.extension)
+                if (move(from, to) && episodes.dlMoved(r.e.id, to.path) == 0) to.delete()
+            }
+        }
+    }
 
     suspend fun download(id: Long) {
         if (episodes.dlWait(id) > 0) Work.startDownload(c, id, prefs.mobileDownloads.value)
@@ -313,8 +362,9 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
 
     suspend fun removeDownload(id: Long) = withContext(Dispatchers.IO) {
         Work.stopDownload(c, id)
+        val file = episodes.row(id)?.e?.dlFile.orEmpty()
         episodes.dlClear(id)
-        deleteFiles(id)
+        deleteFiles(id, file)
     }
 
     /** Copies a download to a place the user picked. */
@@ -323,7 +373,14 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         c.contentResolver.openOutputStream(to, "w")!!.use { o -> f.inputStream().use { it.copyTo(o) } }
     }
 
-    private fun deleteFiles(id: Long) { dir.listFiles { f -> f.name.substringBefore('.') == "$id" }?.forEach { it.delete() } }
+    private fun deleteFiles(id: Long, file: String) {
+        dir.listFiles { f -> f.name.substringBefore('.') == "$id" }?.forEach { it.delete() }
+        if (file.isNotEmpty()) File(file).let { f ->
+            f.delete()
+            // An emptied podcast folder goes too.
+            f.parentFile?.takeIf { it.parentFile == Storage.root() && it.list()?.isEmpty() == true }?.delete()
+        }
+    }
 
     private fun now() = System.currentTimeMillis()
 }

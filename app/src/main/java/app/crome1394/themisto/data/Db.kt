@@ -179,6 +179,7 @@ interface EpisodeDao {
     @Query("UPDATE Episode SET dlState=4, inbox=(played=0) WHERE id=:id AND dlState IN (1,2)") suspend fun dlFail(id: Long): Int
     @Query("UPDATE Episode SET dlState=5, inbox=(played=0) WHERE id=:id AND dlState IN (1,2)") suspend fun dlCancel(id: Long): Int
     @Query("UPDATE Episode SET dlState=0, dlFile='', dlBytes=0, dlTotal=0 WHERE id=:id") suspend fun dlClear(id: Long)
+    @Query("UPDATE Episode SET dlFile=:file WHERE id=:id AND dlState=3") suspend fun dlMoved(id: Long, file: String): Int
     @Query("SELECT id FROM Episode WHERE feedId=:feed AND dlState=3 AND saved=0 AND positionMs=0 AND id<>:playing ORDER BY pubDate DESC LIMIT -1 OFFSET :keep")
     suspend fun surplus(feed: Long, keep: Int, playing: Long): List<Long>
     @Query("SELECT id FROM Episode WHERE feedId=:feed AND dlState=3 AND saved=0 AND positionMs=0 AND id<>:playing AND pubDate < :before")

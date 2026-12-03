@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.crome1394.themisto.App
 import app.crome1394.themisto.data.Collapse
+import app.crome1394.themisto.data.Storage
 import app.crome1394.themisto.data.TabSwipe
 import app.crome1394.themisto.BuildConfig
 import app.crome1394.themisto.work.Work
@@ -54,6 +55,7 @@ fun SettingsScreen(nav: Nav) {
                 Toggle("Download over mobile data", p.mobileDownloads, "Otherwise downloads wait for Wi-Fi") { App.it.scope.launch { Work.requeue(App.it) } }
                 Toggle("Add finished downloads to the queue", p.queueDownloads)
                 Toggle("Delete downloads when played", p.deletePlayed)
+                DownloadFolder()
             }
             Section("Playback") {
                 Toggle("Continue with the next in queue", p.playNext)
@@ -90,6 +92,26 @@ fun SettingsScreen(nav: Nav) {
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+/** Shows where downloads go and opens Android's All files access screen to use the Themisto folder. */
+@Composable
+private fun DownloadFolder() {
+    if (android.os.Build.VERSION.SDK_INT < 30) return
+    val context = LocalContext.current
+    var shared by remember { mutableStateOf(Storage.shared()) }
+    LifecycleResumeEffect(Unit) {
+        shared = Storage.shared()
+        if (shared) App.it.scope.launch { App.it.repo.moveDownloads() }
+        onPauseOrDispose {}
+    }
+    ListItem({ Text("Download folder") }, Modifier.clickable {
+        val i = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:${context.packageName}"))
+        runCatching { context.startActivity(i) }.onFailure { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+    }, supportingContent = {
+        Text(if (shared) "Themisto, beside Download and Documents, sorted by podcast"
+            else "Private to Themisto, so Files can't see it. Tap to allow All files access and use a Themisto folder instead.")
+    }, colors = clear)
 }
 
 @Composable

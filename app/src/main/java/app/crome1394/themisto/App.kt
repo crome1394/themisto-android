@@ -25,6 +25,7 @@ class App : Application() {
             NotificationChannel(CH_NEW, "New episodes", NotificationManager.IMPORTANCE_DEFAULT),
         ))
         Work.scheduleRefresh(this, prefs.refreshHours.value, replace = false)
+        scope.launch { repo.moveDownloads() }
     }
 
     companion object {
