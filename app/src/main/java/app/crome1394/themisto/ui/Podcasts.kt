@@ -269,6 +269,16 @@ fun FeedScreen(nav: Nav, id: Long) {
             }
             if (f.folder) {
                 val hidden = Folders.collapsed(f)
+                val subs = parts.map { it.first }.filter { it.isNotEmpty() }
+                if (subs.size > 1) item("dirs") {
+                    val allShut = subs.all { it in hidden }
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Alignment.CenterEnd) {
+                        TextButton({ App.it.scope.launch { App.it.repo.collapseAll(f, subs, none = allShut) } }) {
+                            Icon(if (allShut) Icons.Default.UnfoldMore else Icons.Default.UnfoldLess, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                            Text(if (allShut) "Expand all" else "Collapse all")
+                        }
+                    }
+                }
                 for ((part, l) in parts) {
                     val closed = part in hidden
                     if (parts.size > 1 || part.isNotEmpty()) item("dir:$part") { FolderHead(part.ifEmpty { f.title }, l.size, closed) { App.it.scope.launch { App.it.repo.toggleCollapsed(f, part) } } }

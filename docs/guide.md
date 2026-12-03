@@ -56,7 +56,7 @@ and never changes or deletes anything in it; Remove folder only takes it out of 
 | | |
 |---|---|
 | Order | Files at the top of the folder first, then each subfolder. By track number from the tags, then by name, where "Lecture 2" comes before "Lecture 10" |
-| Subfolders | Each has a heading. Tap it to collapse it; playing through skips collapsed subfolders |
+| Subfolders | Each has a heading. Tap it to collapse it; playing through skips collapsed subfolders. Collapse all and Expand all sit above them |
 | Playing | A file plays on through its folder, not the queue. Add a file to the queue to play it with your podcasts |
 | Previous, next | On the player and the mini player controls for a folder's file. Previous restarts the file when it's more than 3 seconds in |
 | Repeat | The button at the top. On, the folder starts over after its last file; off, it stops |

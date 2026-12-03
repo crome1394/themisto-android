@@ -163,6 +163,10 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         return fresh
     }
 
+    /** Collapses every subfolder, or with [none], opens them all. Files at the top always stay open. */
+    suspend fun collapseAll(f: Feed, sections: Collection<String>, none: Boolean) =
+        feeds.collapsed(f.id, if (none) "" else sections.filter { it.isNotEmpty() }.sorted().joinToString("\n"))
+
     suspend fun toggleCollapsed(f: Feed, section: String) {
         val now = Folders.collapsed(f)
         feeds.collapsed(f.id, (if (section in now) now - section else now + section).sorted().joinToString("\n"))
