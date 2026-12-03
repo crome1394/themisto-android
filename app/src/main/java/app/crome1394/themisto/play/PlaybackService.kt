@@ -242,6 +242,12 @@ class PlaybackService : MediaLibraryService() {
 
     private fun skipToNext() { scope.launch { repo.nextAfter(currentId())?.let { save(); play(it) } } }
 
+    /** A few seconds in, back to the start; otherwise the file before, in a folder. */
+    private fun skipToPrevious() {
+        if (exo.currentPosition > 3000) { exo.seekTo(0); return }
+        scope.launch { repo.previousBefore(currentId())?.let { save(); play(it) } ?: exo.seekTo(0) }
+    }
+
     /**
      * Headset and steering-wheel "next" and "previous" skip within the episode, so a stray press
      * never drops an episode. Moving on in the queue is its own button.
@@ -289,12 +295,13 @@ class PlaybackService : MediaLibraryService() {
     private inner class Library : MediaLibrarySession.Callback {
         override fun onConnect(s: MediaSession, c: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             val d = super.onConnect(s, c)
-            return MediaSession.ConnectionResult.accept(d.availableSessionCommands.buildUpon().add(NEXT).add(SPEED).build(), d.availablePlayerCommands)
+            return MediaSession.ConnectionResult.accept(d.availableSessionCommands.buildUpon().add(NEXT).add(PREVIOUS).add(SPEED).build(), d.availablePlayerCommands)
         }
 
         override fun onCustomCommand(s: MediaSession, c: MediaSession.ControllerInfo, cmd: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
             when (cmd.customAction) {
                 NEXT.customAction -> skipToNext()
+                PREVIOUS.customAction -> skipToPrevious()
                 SPEED.customAction -> exo.setPlaybackSpeed(SPEEDS.firstOrNull { it > exo.playbackParameters.speed + 0.01f && it <= 2f } ?: 1f)
                 else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
@@ -353,6 +360,7 @@ class PlaybackService : MediaLibraryService() {
 
     companion object {
         val NEXT = SessionCommand("themisto.NEXT", Bundle.EMPTY)
+        val PREVIOUS = SessionCommand("themisto.PREVIOUS", Bundle.EMPTY)
         val SPEED = SessionCommand("themisto.SPEED", Bundle.EMPTY)
         const val PAUSED_CONTROLS_MS = 60 * 60_000L
         val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)

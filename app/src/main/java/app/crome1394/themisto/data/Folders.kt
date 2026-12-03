@@ -82,12 +82,15 @@ object Folders {
      * What plays after [id] in its folder: the next file not in a collapsed subfolder, or the first
      * again when the folder repeats. The one playing may itself be in a collapsed subfolder.
      */
-    fun next(rows: List<Row>, id: Long, f: Feed): Long? {
+    fun next(rows: List<Row>, id: Long, f: Feed): Long? = step(order(rows), id, f)
+
+    /** What plays before [id]: the same rules backwards, so repeat goes round to the last file. */
+    fun previous(rows: List<Row>, id: Long, f: Feed): Long? = step(order(rows).reversed(), id, f)
+
+    private fun step(all: List<Row>, id: Long, f: Feed): Long? {
         val hidden = collapsed(f)
-        val all = order(rows)
-        val open = all.filter { section(it.e.guid) !in hidden }
         val i = all.indexOfFirst { it.e.id == id }
         val after = all.drop(i + 1).firstOrNull { section(it.e.guid) !in hidden }
-        return after?.e?.id ?: if (f.loop) open.firstOrNull()?.e?.id else null
+        return after?.e?.id ?: if (f.loop) all.firstOrNull { section(it.e.guid) !in hidden }?.e?.id else null
     }
 }

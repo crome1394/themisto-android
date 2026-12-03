@@ -4,6 +4,8 @@
 
 - Folders: add a folder of your own music, lectures or episodes from Add podcast. Subfolders can be
   collapsed to skip them, and repeat starts the folder over. Reads MP3, FLAC, M4A, OGG and Opus.
+- Songs show their own covers; folders get a designed record icon instead of one song's cover.
+- Previous and next buttons for a folder's files. Previous restarts a song a few seconds in.
 
 ## 0.1.2 (2026-12-02)
 

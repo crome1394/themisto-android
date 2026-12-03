@@ -123,6 +123,10 @@ class DataTest {
         val c = f.copy(collapsed = "Disc 1\nDisc 2")
         assertEquals("collapsed subfolders are skipped", "Disc 10/a.mp3", rel(Folders.next(l, id("Lecture 10.mp3"), c)))
         assertEquals("and left when playing one of them", "Disc 10/a.mp3", rel(Folders.next(l, id("Disc 1/y.flac"), c)))
+        assertEquals("Lecture 10.mp3", rel(Folders.previous(l, id("Disc 1/y.flac"), f)))
+        assertEquals("previous goes round to the last", "Disc 10/a.mp3", rel(Folders.previous(l, id("Lecture 2.mp3"), f)))
+        assertNull(Folders.previous(l, id("Lecture 2.mp3"), f.copy(loop = false)))
+        assertEquals("and skips collapsed ones", "Lecture 10.mp3", rel(Folders.previous(l, id("Disc 10/a.mp3"), c)))
         assertEquals("", Folders.section("top.mp3"))
         assertEquals("Extras/Bonus", Folders.section("Extras/Bonus/a.mp3"))
     }

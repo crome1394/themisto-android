@@ -184,20 +184,20 @@ private fun MiniPlayer(nav: Nav) {
                 if (open && spot != Collapse.OFF) TinyCollapse("Hide controls", LocalContentColor.current, LocalContentColor.current.copy(alpha = 0.12f)) { open = false }
                 IconButton({ App.it.link.toggle(r.e.id) }) { Icon(if (now.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (now.playing) "Pause" else "Play") }
             }
-            AnimatedVisibility(open) { MiniControls(now) }
+            AnimatedVisibility(open) { MiniControls(now, folder = r.e.local && !r.queued) }
             if (now.dur > 0 && !open) LinearProgressIndicator({ (now.pos.toFloat() / now.dur).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(2.dp), drawStopIndicator = {})
         }
     }
 }
 
 @Composable
-private fun MiniControls(now: Now.State) {
+private fun MiniControls(now: Now.State, folder: Boolean) {
     val m by App.it.link.controller.collectAsState()
     val clock = rememberClock(m, now)
     var pos by clock.pos
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         SeekBar(pos, clock.dur.longValue) { pos = it; m?.seekTo(it) }
-        Transport(m, now.playing, now.id, 52, next = true)
+        Transport(m, now.playing, now.id, 52, next = true, previous = folder)
         SpeedRow(m)
     }
 }

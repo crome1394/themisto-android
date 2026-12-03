@@ -341,6 +341,14 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         return ids.getOrNull(i + 1) ?: ids.firstOrNull { it != id }
     }
 
+    /** The file before [id] in its folder, when it's a folder's file outside the queue. */
+    suspend fun previousBefore(id: Long?): Long? {
+        val r = id?.let { episodes.row(it) } ?: return null
+        if (r.queued) return null
+        val f = feeds.get(r.e.feedId)?.takeIf { it.folder } ?: return null
+        return Folders.previous(episodes.forFeed(f.id).first(), r.e.id, f)
+    }
+
     suspend fun started(id: Long) = db.withTransaction {
         episodes.started(id, now())
         // A folder's files play through their folder; they join the queue only when put there.

@@ -58,6 +58,7 @@ and never changes or deletes anything in it; Remove folder only takes it out of 
 | Order | Files at the top of the folder first, then each subfolder. By track number from the tags, then by name, where "Lecture 2" comes before "Lecture 10" |
 | Subfolders | Each has a heading. Tap it to collapse it; playing through skips collapsed subfolders |
 | Playing | A file plays on through its folder, not the queue. Add a file to the queue to play it with your podcasts |
+| Previous, next | On the player and the mini player controls for a folder's file. Previous restarts the file when it's more than 3 seconds in |
 | Repeat | The button at the top. On, the folder starts over after its last file; off, it stops |
 | New files | Show up when you open the folder, refresh it, or at the regular check. They stay out of the inbox unless the folder's settings say otherwise |
 | Formats | MP3, FLAC, M4A, M4B, AAC, OGG, Opus, WAV, and MP4, WebM or MKV video |

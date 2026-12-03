@@ -123,13 +123,15 @@ fun PlayerScreen(nav: Nav) {
             Text(r.e.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             Text(r.feedTitle, Modifier.clickable { nav.go("feed/${r.e.feedId}") }.padding(4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             SeekBar(pos, dur.coerceAtLeast(r.e.durationMs)) { pos = it; m?.seekTo(it) }
-            Transport(m, now.playing, r.e.id, 64)
+            // A folder's file steps through its folder, like a music player; podcasts keep "Next in queue" below.
+            val folder = r.e.local && !r.queued
+            Transport(m, now.playing, r.e.id, 64, next = folder, previous = folder)
             SpeedRow(m)
             Box(Modifier.fillMaxWidth(), Alignment.Center) {
                 val ink = LocalContentColor.current
                 if (spot == Collapse.RIGHT || spot == Collapse.LEFT)
                     TinyCollapse("Collapse player", ink, ink.copy(alpha = 0.12f), Modifier.align(if (spot == Collapse.RIGHT) Alignment.CenterEnd else Alignment.CenterStart), click = dismiss)
-                TextButton({ m?.sendCustomCommand(PlaybackService.NEXT, android.os.Bundle.EMPTY) }) { Icon(Icons.Default.SkipNext, null); Spacer(Modifier.width(6.dp)); Text("Next in queue") }
+                if (!folder) TextButton({ m?.sendCustomCommand(PlaybackService.NEXT, android.os.Bundle.EMPTY) }) { Icon(Icons.Default.SkipNext, null); Spacer(Modifier.width(6.dp)); Text("Next in queue") }
             }
         }
         if (land) Row(Modifier.padding(pad).fillMaxSize().padding(16.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
@@ -182,14 +184,15 @@ private fun Ruler(at: Float) {
 }
 
 @Composable
-fun Transport(m: MediaController?, playing: Boolean, id: Long, size: Int, tint: Color = LocalContentColor.current, next: Boolean = false) {
+fun Transport(m: MediaController?, playing: Boolean, id: Long, size: Int, tint: Color = LocalContentColor.current, next: Boolean = false, previous: Boolean = false) {
     val back by App.it.prefs.skipBack.flow.collectAsState()
     val fwd by App.it.prefs.skipForward.flow.collectAsState()
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+        if (previous) Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton({ m?.sendCustomCommand(PlaybackService.PREVIOUS, android.os.Bundle.EMPTY) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, "Previous", Modifier.size(34.dp), tint) }; Text("Previous", style = MaterialTheme.typography.labelSmall, color = tint) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton({ m?.seekBack() }, Modifier.size(56.dp)) { Icon(Icons.Default.FastRewind, "Back $back seconds", Modifier.size(34.dp), tint) }; Text("${back}s", style = MaterialTheme.typography.labelSmall, color = tint) }
         FilledIconButton({ App.it.link.toggle(id) }, Modifier.size(size.dp)) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(36.dp)) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton({ m?.seekForward() }, Modifier.size(56.dp)) { Icon(Icons.Default.FastForward, "Forward $fwd seconds", Modifier.size(34.dp), tint) }; Text("${fwd}s", style = MaterialTheme.typography.labelSmall, color = tint) }
-        if (next) Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton({ m?.sendCustomCommand(PlaybackService.NEXT, android.os.Bundle.EMPTY) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, "Next in queue", Modifier.size(34.dp), tint) }; Text("Next", style = MaterialTheme.typography.labelSmall, color = tint) }
+        if (next) Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton({ m?.sendCustomCommand(PlaybackService.NEXT, android.os.Bundle.EMPTY) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, if (previous) "Next" else "Next in queue", Modifier.size(34.dp), tint) }; Text("Next", style = MaterialTheme.typography.labelSmall, color = tint) }
     }
 }
 
