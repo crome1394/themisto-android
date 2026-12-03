@@ -103,7 +103,7 @@ class PlayerWidget : AppWidgetProvider() {
             val row = s.id.takeIf { it > 0 }?.let { repo.episodes.row(it) } ?: repo.episodes.lastPlayed() ?: queue.firstOrNull()
             val live = row?.e?.id == s.id
             WidgetData(row, live && s.playing, if (live) s.pos else row?.e?.positionMs ?: 0, if (live && s.dur > 0) s.dur else row?.e?.durationMs ?: 0,
-                row?.let { Art.small(c, it.e.feedId, 192) }, queue.filter { it.e.id != row?.e?.id }, repo.episodes.inboxCount().first(), Now.speed.value.takeIf { it > 0 } ?: App.it.prefs.speed.value)
+                row?.let { Art.small(c, it.e.feedId, 192, it.e) }, queue.filter { it.e.id != row?.e?.id }, repo.episodes.inboxCount().first(), Now.speed.value.takeIf { it > 0 } ?: App.it.prefs.speed.value)
         }
 
         fun views(c: Context, s: WidgetStyle, d: WidgetData, width: Int, height: Int): RemoteViews {

@@ -117,7 +117,7 @@ fun PlayerScreen(nav: Nav) {
         })
     }) { pad ->
         val art: @Composable (Modifier) -> Unit = { mod ->
-            if (r.e.video && live) video(mod, false) else FeedArt(r.e.feedId, r.artVersion, mod.aspectRatio(1f), 20)
+            if (r.e.video && live) video(mod, false) else EpisodeArt(r, mod.aspectRatio(1f), 20)
         }
         val controls: @Composable () -> Unit = {
             Text(r.e.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)

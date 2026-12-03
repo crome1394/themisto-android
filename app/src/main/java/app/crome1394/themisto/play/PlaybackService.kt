@@ -273,7 +273,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun meta(r: Row) = MediaMetadata.Builder().setTitle(r.e.title).setArtist(r.feedTitle)
-        .setArtworkUri(Art.uri(r.e.feedId, r.artVersion)).setIsBrowsable(false).setIsPlayable(true)
+        .setArtworkUri(Art.uri(r)).setIsBrowsable(false).setIsPlayable(true)
         .setMediaType(if (r.e.video) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
         .apply { if (r.e.durationMs > 0) setDurationMs(r.e.durationMs) }.build()
 

@@ -58,16 +58,16 @@ object Folders {
         } finally { runCatching { m.release() } }
     }
 
-    /** A cover.jpg or similar at the top of the folder, else the first picture embedded in a file. */
-    fun cover(root: File, files: List<Found>): ByteArray? {
-        root.listFiles()?.filter { it.isFile && it.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp") }
-            ?.sortedBy { f -> COVERS.indexOfFirst { f.nameWithoutExtension.equals(it, true) }.let { if (it < 0) 99 else it } }
-            ?.firstOrNull()?.let { return runCatching { it.readBytes() }.getOrNull() }
-        for (f in files.take(10)) {
-            val m = MediaMetadataRetriever()
-            try { m.setDataSource(f.file.path); m.embeddedPicture?.let { return it } } catch (_: Exception) {} finally { runCatching { m.release() } }
-        }
-        return null
+    /** A cover.jpg, folder.png or the like at the top of the folder: the folder's own picture. */
+    fun cover(root: File): ByteArray? = root.listFiles()
+        ?.filter { f -> f.isFile && f.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp") && COVERS.any { f.nameWithoutExtension.equals(it, true) } }
+        ?.minByOrNull { f -> COVERS.indexOfFirst { f.nameWithoutExtension.equals(it, true) } }
+        ?.let { runCatching { it.readBytes() }.getOrNull() }
+
+    /** The picture embedded in a file, if any. */
+    fun picture(f: File): ByteArray? {
+        val m = MediaMetadataRetriever()
+        return try { m.setDataSource(f.path); m.embeddedPicture } catch (_: Exception) { null } finally { runCatching { m.release() } }
     }
 
     /** Folder order: files at the top first, then each subfolder; by track number, then by name with numbers as numbers. */

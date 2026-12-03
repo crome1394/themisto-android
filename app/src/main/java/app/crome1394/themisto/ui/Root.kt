@@ -175,7 +175,7 @@ private fun MiniPlayer(nav: Nav) {
                 Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).size(32.dp, 4.dp).background(LocalContentColor.current.copy(alpha = 0.35f), CircleShape))
             }
             Row(Modifier.clickable(onClickLabel = "Open player") { nav.go("player") }.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                FeedArt(r.e.feedId, r.artVersion, Modifier.size(44.dp), 22)
+                EpisodeArt(r, Modifier.size(44.dp), 22)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(r.e.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(r.feedTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)

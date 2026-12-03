@@ -122,6 +122,15 @@ fun FeedArt(id: Long, version: Long, modifier: Modifier, corner: Int = 10) {
     AsyncImage(req, null, modifier.clip(RoundedCornerShape(corner.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
 }
 
+/** An episode's picture: a file's own cover when it has one, else its feed's icon. */
+@Composable
+fun EpisodeArt(r: Row, modifier: Modifier, corner: Int = 10) {
+    if (!Art.has(r.e)) return FeedArt(r.e.feedId, r.artVersion, modifier, corner)
+    val c = LocalContext.current
+    val req = remember(r.e.art) { ImageRequest.Builder(c).data(Art.track(c, r.e.art)).memoryCacheKey("cover-${r.e.art}").diskCachePolicy(CachePolicy.DISABLED).build() }
+    AsyncImage(req, null, modifier.clip(RoundedCornerShape(corner.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
+}
+
 fun clock(ms: Long): String {
     val s = ms.coerceAtLeast(0) / 1000
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
@@ -227,7 +236,7 @@ fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, showHost: Boolean = f
             ) {
                 Box(if (sel != null) Modifier.clip(CircleShape).clickable(onClickLabel = "Select") { sel.toggle(r.e.id) } else Modifier) {
                     if (picked) Box(Modifier.size(48.dp).background(cs.primary, CircleShape), Alignment.Center) { Icon(Icons.Default.Check, "Selected", tint = cs.onPrimary) }
-                    else FeedArt(r.e.feedId, r.artVersion, Modifier.size(48.dp), 24)
+                    else EpisodeArt(r, Modifier.size(48.dp), 24)
                 }
                 Column(Modifier.weight(1f).padding(start = 14.dp, end = 4.dp).alpha(if (r.e.played) 0.6f else 1f)) {
                     val lead = if (showFeed) r.feedTitle else r.e.author.takeIf { showHost && it.isNotEmpty() }

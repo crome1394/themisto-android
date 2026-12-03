@@ -88,6 +88,8 @@ data class Episode(
     val dlFile: String = "",
     /** A file's track number from its tags, for a folder's order; 0 when it has none. */
     @ColumnInfo(defaultValue = "0") val track: Int = 0,
+    /** A file's own cover: [Art.NONE] when it has none, "" when not looked at yet, else the cached picture's name. */
+    @ColumnInfo(defaultValue = "") val art: String = "",
 ) {
     /** A file in one of the user's folders: never downloaded, and never deleted by Themisto. */
     val local get() = mediaUrl.startsWith("file:")
@@ -116,6 +118,8 @@ data class FeedSettings(
     val id: Long, val customTitle: String, val user: String, val pass: String, val updates: Boolean, val notify: Boolean,
     val dest: Int, val keep: Int, val keepDays: Boolean, val speed: Float, val introSec: Int, val outroSec: Int,
 )
+
+data class Media(val id: Long, val mediaUrl: String)
 
 data class Sample(val title: String, val author: String, val html: String)
 
@@ -207,6 +211,9 @@ interface EpisodeDao {
     @Query("SELECT id FROM Episode WHERE feedId=:feed") suspend fun ids(feed: Long): List<Long>
     @Query("SELECT id FROM Episode WHERE dlState = 1") suspend fun waiting(): List<Long>
     @Query("DELETE FROM Episode WHERE feedId=:feed AND guid IN (:guids)") suspend fun gone(feed: Long, guids: List<String>)
+    @Query("SELECT id, mediaUrl FROM Episode WHERE feedId=:feed AND art='' AND mediaUrl LIKE 'file:%'") suspend fun noArt(feed: Long): List<Media>
+    @Query("UPDATE Episode SET art=:art WHERE id=:id") suspend fun art(id: Long, art: String)
+    @Query("SELECT DISTINCT art FROM Episode WHERE art<>''") suspend fun arts(): List<String>
 }
 
 @Dao
@@ -223,7 +230,7 @@ interface QueueDao {
     suspend fun edit(change: (List<Long>) -> List<Long>) = replace(change(ids()))
 }
 
-@Database(entities = [Feed::class, Episode::class, Notes::class, QueueItem::class], version = 4, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4)])
+@Database(entities = [Feed::class, Episode::class, Notes::class, QueueItem::class], version = 5, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5)])
 abstract class Db : RoomDatabase() {
     abstract fun feeds(): FeedDao
     abstract fun episodes(): EpisodeDao

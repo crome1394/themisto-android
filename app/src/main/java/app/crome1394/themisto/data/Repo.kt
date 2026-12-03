@@ -77,6 +77,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         for (e in episodes.ids(id)) { Work.stopDownload(c, e); deleteFiles(e, episodes.row(e)?.e?.dlFile.orEmpty()) }
         feeds.delete(id)
         Art.file(c, id).delete()
+        Art.prune(c, episodes.arts().toSet())
     }
 
     /** Refreshes every feed; returns titles of new episodes. */
@@ -118,12 +119,18 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         feeds.get(id)!!
     }
 
+    private val scanning = java.util.concurrent.ConcurrentHashMap<Long, kotlinx.coroutines.sync.Mutex>()
+
     /** Brings a folder's episodes in line with its files; returns titles of new ones. Never changes a file. */
     private suspend fun scan(f: Feed, first: Boolean = false): List<String> = withContext(Dispatchers.IO) {
+        scanning.getOrPut(f.id) { kotlinx.coroutines.sync.Mutex() }.withLock { scanLocked(feeds.get(f.id) ?: f, first) }
+    }
+
+    private suspend fun scanLocked(f: Feed, first: Boolean): List<String> {
         val dir = Folders.dir(f)
         if (!dir.isDirectory || !dir.canRead()) {
             feeds.checked(f.id, now(), if (!Storage.shared()) "Themisto needs All files access to read this folder (Settings, Downloads, Download folder)" else "The folder is gone or can't be read")
-            return@withContext emptyList()
+            return emptyList()
         }
         val files = Folders.list(dir)
         val known = episodes.guids(f.id).toHashSet()
@@ -139,11 +146,21 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
             if (!first) { fresh += t.title; if (f.dest == Dest.QUEUE) enqueue(eid) }
         }
         feeds.checked(f.id, now(), "")
-        if (f.artKind != ArtKind.CUSTOM && (first || f.artKind == ArtKind.LETTER || fresh.isNotEmpty())) {
-            val b = Folders.cover(dir, files)?.let { Art.decode(it) }
-            if (b != null) setArt(f.id, b, ArtKind.FEED) else if (f.artVersion == 0L) setArt(f.id, Art.letter(f.title), ArtKind.LETTER)
+        // The tile: a cover.jpg or the like in the folder, else a designed record, never one song's cover.
+        if (f.artKind != ArtKind.CUSTOM) {
+            val b = Folders.cover(dir)?.let { Art.decode(it) }
+            if (b != null) { if (first || f.artKind != ArtKind.FEED || fresh.isNotEmpty()) setArt(f.id, b, ArtKind.FEED) }
+            else if (f.artKind != ArtKind.LETTER || f.artVersion == 0L) setArt(f.id, Art.folder(f.title), ArtKind.LETTER)
         }
-        fresh
+        // Each file's own cover, looked at once; files from one album share the cached picture.
+        val todo = episodes.noArt(f.id)
+        for (m in todo) {
+            currentCoroutineContext().ensureActive()
+            val bytes = Uri.parse(m.mediaUrl).path?.let { Folders.picture(File(it)) }
+            episodes.art(m.id, bytes?.let { Art.saveTrack(c, it) } ?: Art.NONE)
+        }
+        if (todo.isNotEmpty() || gone.isNotEmpty()) Art.prune(c, episodes.arts().toSet())
+        return fresh
     }
 
     suspend fun toggleCollapsed(f: Feed, section: String) {
@@ -286,6 +303,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
 
     suspend fun resetArt(id: Long) = withContext(Dispatchers.IO) {
         feeds.art(id, ArtKind.LETTER, 0)
+        feeds.get(id)?.takeIf { it.folder }?.let { scan(it); return@withContext }
         updateArt(id)
     }
 
