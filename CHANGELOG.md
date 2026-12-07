@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 (2026-12-07)
+
+- Video episodes no longer fail with "Decoder init failed" after the app has been in the background.
+
 ## 0.2.0 (2026-12-02)
 
 - Folders: add a folder of your own music, lectures or episodes from Add podcast. Subfolders can be
