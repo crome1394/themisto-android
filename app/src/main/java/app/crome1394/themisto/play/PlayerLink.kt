@@ -68,7 +68,10 @@ class PlayerLink(private val c: Context) {
 
     fun close() {
         wanted = false
-        controller.value?.release()
+        // Hand back the video surface first: once released, this controller can't tell the service
+        // that its TextureView went away, and the service would keep feeding the decoder a dead
+        // surface ("Decoder init failed" on the next video episode).
+        controller.value?.run { clearVideoSurface(); release() }
         controller.value = null
     }
 

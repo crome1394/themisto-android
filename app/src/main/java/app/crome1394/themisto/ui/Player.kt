@@ -266,17 +266,18 @@ fun TinyCollapse(label: String, tint: Color, back: Color, modifier: Modifier = M
 /**
  * Video goes to a TextureView. A SurfaceView lost its picture now and then when the layout switched or
  * the phone turned, and stayed black until the screen went off and on. A texture survives resizing,
- * and each view still takes the player again once it has settled, so the last view shown wins.
+ * and each view still takes the player again once it has settled, so the last view shown wins. Keyed
+ * on the controller: a new one after the app comes back must be given the view, or it shows nothing.
  */
 @Composable
-private fun VideoSurface(m: MediaController, modifier: Modifier) = AndroidView({ c ->
+private fun VideoSurface(m: MediaController, modifier: Modifier) = key(m) { AndroidView({ c ->
     TextureView(c).apply {
         val claim = Runnable { if (isAvailable) { m.clearVideoSurface(); m.setVideoTextureView(this) } }
         m.setVideoTextureView(this)
         addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) { v.removeCallbacks(claim); v.postDelayed(claim, 300) } }
         post { postDelayed(claim, 300) }
     }
-}, modifier, onRelease = { m.clearVideoTextureView(it) })
+}, modifier, onRelease = { m.clearVideoTextureView(it) }) }
 
 @Composable
 private fun darkScheme(): ColorScheme {
