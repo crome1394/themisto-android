@@ -60,6 +60,15 @@ import app.crome1394.themisto.play.Now
 import app.crome1394.themisto.ui.EpisodeArt
 import app.crome1394.themisto.ui.MiniControls
 import app.crome1394.themisto.ui.ThemistoTheme
+import app.crome1394.themisto.ui.TvControls
+import app.crome1394.themisto.ui.Art
+import app.crome1394.themisto.remote.TvLast
+import app.crome1394.themisto.remote.TvLink
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -91,6 +100,11 @@ class PlayerSheetActivity : ComponentActivity() {
 private fun Sheet(onClose: () -> Unit, onOpenApp: () -> Unit) {
     val now by Now.state.collectAsStateWithLifecycle()
     val row by remember(now.id) { App.it.repo.episodes.watch(now.id) }.collectAsStateWithLifecycle(null)
+    val c = androidx.compose.ui.platform.LocalContext.current
+    // This phone comes first; while it is idle and a paired television was last seen playing, the sheet works that.
+    val seen = remember { TvLast.load(c) }
+    val canTv = seen != null && App.it.remote.lastTv == seen.tvId
+    var tvMode by remember { mutableStateOf(canTv && seen!!.playing && !Now.state.value.playing) }
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     fun close() { shown.targetState = false }
     // Leave once the slide down has finished.
@@ -113,8 +127,13 @@ private fun Sheet(onClose: () -> Unit, onOpenApp: () -> Unit) {
                     Box(Modifier.fillMaxWidth().padding(top = 10.dp), Alignment.Center) {
                         Box(Modifier.size(32.dp, 4.dp).background(LocalContentColor.current.copy(alpha = 0.35f), CircleShape))
                     }
+                    if (canTv) Row(Modifier.padding(start = 16.dp, top = 6.dp), Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!tvMode, { tvMode = false }, { Text("This phone") })
+                        FilterChip(tvMode, { tvMode = true }, { Text(seen!!.tv) }, leadingIcon = { Icon(Icons.Default.Tv, null, Modifier.size(18.dp)) })
+                    }
                     val r = row
-                    if (r == null) {
+                    if (tvMode) TvSheet(seen!!.tv)
+                    else if (r == null) {
                         Text("Nothing playing", Modifier.padding(24.dp), style = MaterialTheme.typography.titleMedium)
                     } else {
                         Row(Modifier.clickable(onClickLabel = "Open Themisto") { onOpenApp() }.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
@@ -136,4 +155,33 @@ private fun Sheet(onClose: () -> Unit, onOpenApp: () -> Unit) {
     }
     // Closing by Back slides it down too.
     androidx.activity.compose.BackHandler { close() }
+}
+
+/** The television's player in the sheet. It connects while shown and lets go when the sheet closes. */
+@Composable
+private fun TvSheet(name: String) {
+    val remote = App.it.remote
+    DisposableEffect(Unit) { remote.start(); onDispose { remote.stop() } }
+    val link by remote.link.collectAsStateWithLifecycle()
+    val now by remote.now.collectAsStateWithLifecycle()
+    val art by remote.art.collectAsStateWithLifecycle()
+    val n = now
+    when {
+        link is TvLink.Lost -> Text((link as TvLink.Lost).why, Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge)
+        link != TvLink.Connected -> Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(24.dp)); Text("Connecting to $name…", Modifier.padding(start = 16.dp))
+        }
+        n == null -> Text("Nothing playing on $name", Modifier.padding(24.dp), style = MaterialTheme.typography.titleMedium)
+        else -> {
+            Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Art(art[n.art], 48, 24)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp), Arrangement.Center) {
+                    Text(n.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    Text("On $name · ${n.feed}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                }
+                IconButton({ remote.send("toggle") }) { Icon(if (n.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (n.playing) "Pause" else "Play") }
+            }
+            TvControls(n)
+        }
+    }
 }

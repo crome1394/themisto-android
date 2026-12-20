@@ -122,15 +122,7 @@ private fun TvMiniPlayer(n: TvNow, picture: androidx.compose.ui.graphics.ImageBi
                 if (open && spot != Collapse.OFF) TinyCollapse("Hide controls", LocalContentColor.current, LocalContentColor.current.copy(alpha = 0.12f)) { open = false }
                 IconButton({ r.send("toggle") }) { Icon(if (n.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (n.playing) "Pause" else "Play") }
             }
-            AnimatedVisibility(open) {
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    SeekBar(pos, n.dur) { pos = it; r.send("seek", "pos" to it) }
-                    TransportKeys(n.playing, n.prev, n.back, n.fwd, 52, LocalContentColor.current, n.folder,
-                        prev = { r.send("prev") }, rewind = { pos = (pos - n.back * 1000L).coerceAtLeast(0); r.send("back") }, toggle = { r.send("toggle") },
-                        forward = { pos = (pos + n.fwd * 1000L).coerceAtMost(n.dur); r.send("forward") }, next = { r.send("next") })
-                    SpeedChips(n.speed) { r.send("speed", "speed" to it.toDouble()) }
-                }
-            }
+            AnimatedVisibility(open) { TvControls(n) }
             if (n.dur > 0 && !open) LinearProgressIndicator({ (pos.toFloat() / n.dur).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(2.dp), drawStopIndicator = {})
         }
     }
@@ -151,6 +143,22 @@ private fun CodeEntry(t: Tv, wrong: Boolean, send: (String) -> Unit) {
         OutlinedTextField(code, { v -> code = v.filter(Char::isDigit).take(4); if (code.length == 4) send(code) },
             Modifier.width(160.dp).focusRequester(focus), singleLine = true, textStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+    }
+}
+
+/** A television's ruler, buttons and speeds, as the phone's mini player has them. */
+@Composable
+fun TvControls(n: TvNow) {
+    val r = App.it.remote
+    // The television reports each second; a seek or skip shows at once rather than on the next report.
+    var pos by remember(n.id) { mutableLongStateOf(n.pos) }
+    LaunchedEffect(n.pos) { pos = n.pos }
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        SeekBar(pos, n.dur) { pos = it; r.send("seek", "pos" to it) }
+        TransportKeys(n.playing, n.prev, n.back, n.fwd, 52, LocalContentColor.current, n.folder,
+            prev = { r.send("prev") }, rewind = { pos = (pos - n.back * 1000L).coerceAtLeast(0); r.send("back") }, toggle = { r.send("toggle") },
+            forward = { pos = (pos + n.fwd * 1000L).coerceAtMost(n.dur); r.send("forward") }, next = { r.send("next") })
+        SpeedChips(n.speed) { r.send("speed", "speed" to it.toDouble()) }
     }
 }
 
@@ -195,7 +203,7 @@ private fun TvEpisode(row: TvRow, picture: androidx.compose.ui.graphics.ImageBit
 }
 
 @Composable
-private fun Art(picture: androidx.compose.ui.graphics.ImageBitmap?, size: Int, corner: Int = 10) {
+internal fun Art(picture: androidx.compose.ui.graphics.ImageBitmap?, size: Int, corner: Int = 10) {
     val m = Modifier.size(size.dp).clip(RoundedCornerShape(corner.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
     if (picture != null) Image(picture, null, m, contentScale = ContentScale.Crop) else Box(m)
 }
