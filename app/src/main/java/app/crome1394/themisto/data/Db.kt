@@ -123,6 +123,9 @@ data class Media(val id: Long, val mediaUrl: String)
 
 data class Sample(val title: String, val author: String, val html: String)
 
+/** An episode the auto-download rule may want: [Sample] plus its id. */
+data class Candidate(val id: Long, val title: String, val author: String, val html: String)
+
 data class FeedTile(@Embedded val f: Feed, val fresh: Int)
 
 private const val ROW = """SELECT e.*, f.title AS feedTitle, f.artVersion AS artVersion, (q.episodeId IS NOT NULL) AS queued, f.pinInbox AS pinInbox, f.pinQueue AS pinQueue
@@ -210,6 +213,15 @@ interface EpisodeDao {
     suspend fun surplus(feed: Long, keep: Int, playing: Long): List<Long>
     @Query("SELECT id FROM Episode WHERE feedId=:feed AND dlState=3 AND saved=0 AND positionMs=0 AND id<>:playing AND pubDate < :before")
     suspend fun olderThan(feed: Long, before: Long, playing: Long): List<Long>
+    /** Queued episodes published before [before], downloaded or not; saved and started ones stay. */
+    @Query("SELECT e.id FROM Episode e JOIN QueueItem q ON q.episodeId = e.id WHERE e.feedId=:feed AND e.saved=0 AND e.positionMs=0 AND e.id<>:playing AND e.pubDate < :before")
+    suspend fun queuedOlderThan(feed: Long, before: Long, playing: Long): List<Long>
+    /**
+     * Unplayed episodes from [after] on that were never downloaded and are still in the inbox or queue,
+     * so one the user cleared or finished is not fetched again.
+     */
+    @Query("SELECT e.id, e.title, e.author, COALESCE(n.html, '') AS html FROM Episode e LEFT JOIN Notes n ON n.episodeId = e.id WHERE e.feedId=:feed AND e.dlState=0 AND e.played=0 AND e.pubDate >= :after AND (e.inbox=1 OR e.id IN (SELECT episodeId FROM QueueItem)) ORDER BY e.pubDate DESC")
+    suspend fun undownloadedSince(feed: Long, after: Long): List<Candidate>
     @Query("UPDATE Episode SET played=1, positionMs=0, inbox=0 WHERE feedId=:feed") suspend fun allPlayed(feed: Long)
     @Query("SELECT id FROM Episode WHERE feedId=:feed") suspend fun ids(feed: Long): List<Long>
     @Query("SELECT id FROM Episode WHERE dlState = 1") suspend fun waiting(): List<Long>

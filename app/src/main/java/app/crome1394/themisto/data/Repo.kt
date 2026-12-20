@@ -96,8 +96,10 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
             val fresh = if (got == null) { feeds.checked(f.id, now(), ""); emptyList() }
             else db.withTransaction { store(f.id, got, first = false) }
             if (f.artKind == ArtKind.LETTER) updateArt(f.id)
-            val rule = AutoRule.of(feeds.get(f.id) ?: f)
-            fresh.forEach { (id, e) -> if (rule.wants(e.title, e.author, e.html)) download(id) }
+            val cur = feeds.get(f.id) ?: f
+            val rule = AutoRule.of(cur)
+            fresh.forEach { (id, e) -> if (!tooOld(cur, e.pubDate) && rule.wants(e.title, e.author, e.html)) download(id) }
+            fillWindow(f.id)
             fresh.map { it.second.title }
         } catch (e: CancellationException) { throw e
         } catch (e: Exception) {
@@ -203,7 +205,7 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
                 mediaUrl = it.mediaUrl, mime = it.mime, video = it.video, link = it.link, author = it.author, durationMs = it.durationMs, inbox = inbox))
             if (eid <= 0) continue
             if (it.html.isNotEmpty()) episodes.notes(Notes(eid, it.html))
-            if (!first) { fresh += eid to it; if (old.dest == Dest.QUEUE) enqueue(eid) }
+            if (!first) { fresh += eid to it; if (old.dest == Dest.QUEUE && !tooOld(old, it.pubDate)) enqueue(eid) }
         }
         return fresh
     }
@@ -279,8 +281,31 @@ class Repo(private val c: Context, val db: Db, private val prefs: Prefs) {
         val f = feeds.get(feedId) ?: return
         if (f.keep <= 0) return
         val playing = Now.state.value.id
-        val gone = if (f.keepDays) episodes.olderThan(feedId, System.currentTimeMillis() - f.keep * 86_400_000L, playing) else episodes.surplus(feedId, f.keep, playing)
+        val gone = if (f.keepDays) episodes.olderThan(feedId, windowStart(f), playing) else episodes.surplus(feedId, f.keep, playing)
         for (id in gone) { dequeue(id); removeDownload(id) }
+        // "Published in the last N days" holds for the queue too, downloaded or not. The episode stays in the podcast.
+        if (f.keepDays) {
+            val old = episodes.queuedOlderThan(feedId, windowStart(f), playing).toSet()
+            if (old.isNotEmpty()) queue.edit { it - old }
+        }
+    }
+
+    /** The start of a feed's "published in the last N days" window. */
+    private fun windowStart(f: Feed) = System.currentTimeMillis() - f.keep * 86_400_000L
+
+    /** True when [pubDate] is older than the feed's day limit, so it neither downloads nor joins the queue. */
+    private fun tooOld(f: Feed, pubDate: Long) = f.keepDays && f.keep > 0 && pubDate < windowStart(f)
+
+    /**
+     * With a day limit and auto-download on, every wanted episode in the window is downloaded,
+     * including ones that came before the rule or were missed, not only the newest arrivals.
+     */
+    suspend fun fillWindow(feedId: Long) {
+        val f = feeds.get(feedId) ?: return
+        if (!f.keepDays || f.keep <= 0 || f.folder) return
+        val rule = AutoRule.of(f)
+        if (rule.mode == Auto.OFF) return
+        for (x in episodes.undownloadedSince(feedId, windowStart(f))) if (rule.wants(x.title, x.author, x.html)) download(x.id)
     }
 
     // ---- Icons
