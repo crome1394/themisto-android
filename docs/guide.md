@@ -139,4 +139,6 @@ television, and the phone connects only while the tab is open. It works on the l
 | Pairing | The first time, the television shows a four-digit code; type it on the phone. ⋮, Forget undoes it on both |
 | Lists | The television's queue and inbox, in its own order. Tap an episode and the television opens its player and plays it. Refresh reads them again |
 | Player | Like the mini player: tap or swipe up for the ruler, skips, previous, next and speed; swipe down to hide them. It follows the television each second, including what its own remote does |
+| Your podcasts | After pairing, the phone offers to send its podcasts to the television. Later, ⋮, Send my podcasts, or Settings, TV remote. It shows what would be added and removed first, then replaces the television's list with the phone's; folders and settings there stay |
+| Widget | The regular widget can carry a TV remote button that opens this tab. When the phone is idle and a television is playing, the pop-up widget shows that episode, and its sheet works the television; chips at the top switch between This phone and the television |
 

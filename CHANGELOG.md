@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 (2026-12-20)
+
+- Send your podcasts to a television: after pairing, or from ⋮ in the Remote tab or Settings, TV remote.
+  The phone shows what would be added and removed, then replaces the television's list with its own.
+- Pop-up player: when this phone is idle and a paired television is playing, the widget shows that
+  episode and the sheet works the television. Chips switch between This phone and the television.
+- Pop-up player: the Themisto icon at the top right opens the app.
+- Widget: an optional TV remote button opens the Remote tab.
+
 ## 0.4.0 (2026-12-20)
 
 - TV remote: a Remote tab after Downloads works Themisto for Android TV over the local network. Pair

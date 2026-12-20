@@ -34,9 +34,9 @@ More in the [screenshot gallery](docs/screenshots.md).
 | **Video** | Double-tap for full screen. Keeps playing with the screen off. |
 | **Gestures** | Swipe actions you choose, swipe between tabs, pull to refresh, swipe the player down and the mini player up. |
 | **Themes** | Nine choices, each light and dark, plus pure black. |
-| **Widget** | Transparency, colors, text size, buttons and queue, set for each widget. A one-row pop-up widget opens the player's controls over the home screen. |
+| **Widget** | Transparency, colors, text size, buttons and queue, set for each widget. A one-row pop-up widget opens the player's controls over the home screen, for this phone or a television. |
 | **Car** | Browse, search and voice in Android Auto. |
-| **TV remote** | Work [Themisto for Android TV](https://github.com/crome1394/themisto-androidtv) from the phone: its queue and inbox, and a player like the phone's. Local network only. |
+| **TV remote** | Work [Themisto for Android TV](https://github.com/crome1394/themisto-androidtv) from the phone: its queue and inbox, a player like the phone's, and sending it your podcasts. Local network only. |
 | **Yours** | OPML in and out, saved episodes, logins for private feeds. |
 
 ## Quick start
