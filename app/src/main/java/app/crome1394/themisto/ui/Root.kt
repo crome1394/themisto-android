@@ -283,10 +283,11 @@ private fun QueueScreen(nav: Nav) {
     val haptic = LocalHapticFeedback.current
     val snack = LocalSnack.current
     val scope = rememberCoroutineScope()
+    val sel = rememberSelection()
     Column {
         val left = list.sumOf { (it.e.durationMs - it.e.positionMs).coerceAtLeast(0) }
-        TabHeader(nav, "Queue", if (list.isNotEmpty()) "${list.size} episodes, ${length(left)} left" else null) { ArrangeButton(App.it.prefs.queueGroup, App.it.prefs.queueSort, listOf(Sort.MANUAL, Sort.NEWEST, Sort.NEWEST_DAY_AZ, Sort.OLDEST, Sort.TITLE_AZ, Sort.TITLE_ZA)) }
-        if (rows?.isEmpty() == true) Empty(Icons.AutoMirrored.Filled.QueueMusic, "Queue is empty", "Swipe an inbox episode to the right to add it here. Hold an episode and drag to change the order.")
+        if (sel.ids.isNotEmpty()) QueueSelectionBar(sel, list) else TabHeader(nav, "Queue", if (list.isNotEmpty()) "${list.size} episodes, ${length(left)} left" else null) { ArrangeButton(App.it.prefs.queueGroup, App.it.prefs.queueSort, listOf(Sort.MANUAL, Sort.NEWEST, Sort.NEWEST_DAY_AZ, Sort.OLDEST, Sort.TITLE_AZ, Sort.TITLE_ZA)) }
+        if (rows?.isEmpty() == true) Empty(Icons.AutoMirrored.Filled.QueueMusic, "Queue is empty", "Swipe an inbox episode to the right to add it here. Hold an episode and drag to change the order, or hold and let go to select several.")
         else LazyColumn(Modifier.fillMaxSize(), state) {
             for (g in groups) {
                 if (g.name.isNotEmpty()) item("head:${g.key}") { GroupHead(g, mode) { id, on -> App.it.scope.launch { App.it.repo.feeds.pinQueue(id, on) } } }
@@ -300,12 +301,13 @@ private fun QueueScreen(nav: Nav) {
                         App.it.scope.launch { App.it.repo.dequeue(id) }
                         scope.launch { if (snack.showSnackbar("Removed from queue", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) App.it.repo.queue.replace(order) }
                     }) {
-                        EpisodeRow(r, nav, drag = { openMenu -> Modifier.pointerInput(id) {
+                        // Hold and let go selects, as in the inbox; hold and drag reorders.
+                        EpisodeRow(r, nav, sel = sel, drag = { _ -> Modifier.pointerInput(id) {
                             var moved = 0f
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { held = id; dy = 0f; moved = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
                                 onDragEnd = {
-                                    if (moved < 12.dp.toPx()) { held = null; dy = 0f; openMenu() }
+                                    if (moved < 12.dp.toPx()) { held = null; dy = 0f; sel.toggle(id) }
                                     else {
                                         val order = list.map { it.e.id }
                                         // Write first, then let the list follow the database again.

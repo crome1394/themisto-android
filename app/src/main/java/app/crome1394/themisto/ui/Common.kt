@@ -108,6 +108,44 @@ fun SelectionBar(s: Selection, rows: List<Row>) {
     }
 }
 
+/**
+ * The queue's batch actions. Remove offers Undo; deleting downloads asks first, and the
+ * episodes stay in their podcasts to download again.
+ */
+@Composable
+fun QueueSelectionBar(s: Selection, rows: List<Row>) {
+    val repo = App.it.repo
+    val ids = rows.map { it.e.id }.filter { it in s.ids }
+    val snack = LocalSnack.current
+    val scope = rememberCoroutineScope()
+    var askDelete by remember { mutableStateOf(false) }
+    fun each(f: suspend (Long) -> Unit) { s.ids.clear(); App.it.scope.launch { ids.forEach { f(it) } } }
+    Bar({ Text("${ids.size} selected") }, { IconButton({ s.ids.clear() }) { Icon(Icons.Default.Close, "Clear selection") } }) {
+        IconButton({ if (ids.size == rows.size) s.ids.clear() else { s.ids.clear(); s.ids.addAll(rows.map { it.e.id }) } }) { Icon(Icons.Default.SelectAll, "Select all") }
+        IconButton({
+            val order = rows.map { it.e.id }
+            val gone = ids.toSet()
+            s.ids.clear()
+            App.it.scope.launch { repo.queue.edit { now -> now.filter { it !in gone } } }
+            scope.launch {
+                val text = if (gone.size == 1) "Removed from queue" else "${gone.size} removed from queue"
+                if (snack.showSnackbar(text, "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) repo.queue.replace(order)
+            }
+        }) { Icon(Icons.Default.RemoveCircleOutline, "Remove from queue") }
+        IconButton({ askDelete = true }) { Icon(Icons.Default.DeleteOutline, "Delete downloads") }
+        IconButton({ each { repo.markPlayed(it, true) } }) { Icon(Icons.Default.DoneAll, "Mark played") }
+        IconButton({ each { repo.download(it) } }) { Icon(Icons.Default.Download, "Download") }
+    }
+    if (askDelete) {
+        val n = ids.size
+        AlertDialog({ askDelete = false },
+            title = { Text(if (n == 1) "Delete this download?" else "Delete $n downloads?") },
+            text = { Text("The files are deleted and the episodes leave the queue. They stay in their podcasts to download again.") },
+            confirmButton = { TextButton({ askDelete = false; each { repo.dequeue(it); repo.removeDownload(it) } }) { Text("Delete") } },
+            dismissButton = { TextButton({ askDelete = false }) { Text("Cancel") } })
+    }
+}
+
 /** Closes the screen it is inside with a slide; outside a [SwipeDown] it does nothing. */
 val LocalDismiss = staticCompositionLocalOf<() -> Unit> { {} }
 
