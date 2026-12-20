@@ -47,6 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,7 +82,13 @@ class PlayerSheetActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { ThemistoTheme { Sheet(onClose = ::finish, onOpenApp = ::openApp) } }
+        setContent { ThemistoTheme { Sheet(onClose = ::finish, onOpenApp = ::openApp, onOpenMain = ::openMain) } }
+    }
+
+    /** The app as it was left, on whichever tab. */
+    private fun openMain() {
+        startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
     }
 
     private fun openApp() {
@@ -97,7 +105,7 @@ class PlayerSheetActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Sheet(onClose: () -> Unit, onOpenApp: () -> Unit) {
+private fun Sheet(onClose: () -> Unit, onOpenApp: () -> Unit, onOpenMain: () -> Unit) {
     val now by Now.state.collectAsStateWithLifecycle()
     val row by remember(now.id) { App.it.repo.episodes.watch(now.id) }.collectAsStateWithLifecycle(null)
     val c = androidx.compose.ui.platform.LocalContext.current
@@ -127,9 +135,14 @@ private fun Sheet(onClose: () -> Unit, onOpenApp: () -> Unit) {
                     Box(Modifier.fillMaxWidth().padding(top = 10.dp), Alignment.Center) {
                         Box(Modifier.size(32.dp, 4.dp).background(LocalContentColor.current.copy(alpha = 0.35f), CircleShape))
                     }
-                    if (canTv) Row(Modifier.padding(start = 16.dp, top = 6.dp), Arrangement.spacedBy(8.dp)) {
-                        FilterChip(!tvMode, { tvMode = false }, { Text("This phone") })
-                        FilterChip(tvMode, { tvMode = true }, { Text(seen!!.tv) }, leadingIcon = { Icon(Icons.Default.Tv, null, Modifier.size(18.dp)) })
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (canTv) {
+                            FilterChip(!tvMode, { tvMode = false }, { Text("This phone") })
+                            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                            FilterChip(tvMode, { tvMode = true }, { Text(seen!!.tv) }, leadingIcon = { Icon(Icons.Default.Tv, null, Modifier.size(18.dp)) })
+                        }
+                        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        AppMark(onOpenMain)
                     }
                     val r = row
                     if (tvMode) TvSheet(seen!!.tv)
@@ -183,5 +196,14 @@ private fun TvSheet(name: String) {
             }
             TvControls(n)
         }
+    }
+}
+
+/** The app's icon on its tile, as the launcher shows it; opens Themisto. */
+@Composable
+private fun AppMark(open: () -> Unit) {
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.res.colorResource(app.crome1394.themisto.R.color.icon_bg))
+        .clickable(onClickLabel = "Open Themisto", onClick = open), Alignment.Center) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.crome1394.themisto.R.drawable.ic_launcher_fg), "Themisto", Modifier.requiredSize(60.dp))
     }
 }
