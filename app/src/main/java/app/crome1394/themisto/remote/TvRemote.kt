@@ -82,6 +82,14 @@ class TvRemote(private val c: Context) {
     private var session: Job? = null
     @Volatile private var out: BufferedWriter? = null
     private val asked = mutableSetOf<String>()
+    /** The picture key already written for the widget. */
+    @Volatile private var nowArt: String? = null
+    private fun saveArt(key: String) {
+        // Only the encoded bytes can be written; ask again when they were decoded already.
+        synchronized(asked) { asked.remove(key) }
+        art.update { it - key }
+        want(key)
+    }
     private val resolving = kotlinx.coroutines.sync.Mutex()
 
     private val sp get() = c.getSharedPreferences("tvs", Context.MODE_PRIVATE)
@@ -185,7 +193,14 @@ class TvRemote(private val c: Context) {
                         sync.value = TvSync.Done(o.optInt("added"), o.optJSONArray("failed")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(), o.optInt("removed"))
                         refreshLists()
                     }
-                    "now" -> now.value = parseNow(o)?.also { want(it.art) }
+                    "now" -> {
+                        val n = parseNow(o)?.also { want(it.art) }
+                        if (n?.art != now.value?.art) nowArt = null
+                        now.value = n
+                        TvLast.save(c, n?.let { TvLast.Seen(t.id, t.name, it.title, it.feed, it.playing, it.pos, it.dur) })
+                        // The widget's picture of what the television plays.
+                        if (n != null && nowArt == null) art.value[n.art]?.let { saveArt(n.art) }
+                    }
                     "list" -> {
                         val rows = o.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { j ->
                             TvRow(j.getLong("id"), j.optString("title"), j.optString("feed"), j.optLong("date"), j.optLong("dur"), j.optLong("pos"), j.optBoolean("played"), j.optBoolean("video"), j.optString("art"))
@@ -198,6 +213,7 @@ class TvRemote(private val c: Context) {
                         val bytes = runCatching { Base64.decode(o.optString("data"), Base64.DEFAULT) }.getOrNull()
                         val bmp = bytes?.takeIf { it.isNotEmpty() }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
                         if (bmp != null) art.update { it + (key to bmp) }
+                        if (bytes != null && key == now.value?.art) { nowArt = key; runCatching { TvLast.artFile(c).writeBytes(bytes) }; app.crome1394.themisto.widget.PlayerWidget.refresh(c) }
                     }
                 }
             }
@@ -280,4 +296,28 @@ class TvRemote(private val c: Context) {
     private fun phoneName() = Settings.Global.getString(c.contentResolver, "device_name")?.takeIf { it.isNotBlank() } ?: Build.MODEL
 
     companion object { const val TYPE = "_themisto._tcp" }
+}
+
+/**
+ * What a television was last seen playing, for the pop-up widget while this phone is idle. Kept small:
+ * a title, its podcast, and its picture. Written only when the remote or pop-up player is open.
+ */
+object TvLast {
+    data class Seen(val tvId: String, val tv: String, val title: String, val feed: String, val playing: Boolean, val pos: Long, val dur: Long)
+
+    private fun sp(c: Context) = c.getSharedPreferences("tvs", Context.MODE_PRIVATE)
+    fun artFile(c: Context) = java.io.File(c.filesDir, "tv-now.png")
+
+    fun load(c: Context): Seen? {
+        val o = sp(c).getString("seen", null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
+        return Seen(o.optString("tvId"), o.optString("tv"), o.optString("title"), o.optString("feed"), o.optBoolean("playing"), o.optLong("pos"), o.optLong("dur"))
+    }
+
+    /** Saves [s]; the widget is redrawn only when what it shows changes, not each second. */
+    fun save(c: Context, s: Seen?) {
+        val old = load(c)
+        if (s == null) { sp(c).edit { remove("seen") }; artFile(c).delete() }
+        else sp(c).edit { putString("seen", JSONObject().put("tvId", s.tvId).put("tv", s.tv).put("title", s.title).put("feed", s.feed).put("playing", s.playing).put("pos", s.pos).put("dur", s.dur).toString()) }
+        if (old?.title != s?.title || old?.playing != s?.playing || old?.tv != s?.tv) app.crome1394.themisto.widget.PlayerWidget.refresh(c)
+    }
 }

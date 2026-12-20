@@ -37,11 +37,13 @@ data class WidgetStyle(
     val theme: Int = SYSTEM, val opacity: Int = 100, val art: Boolean = true, val title: Boolean = true, val feed: Boolean = true,
     val progress: Boolean = true, val back: Boolean = true, val forward: Boolean = true, val next: Boolean = false, val speed: Boolean = false,
     val inbox: Boolean = false, val list: Boolean = true, val textSize: Int = 14, val tap: Int = 0, val ink: Int = 0,
+    /** A button that opens the TV remote. */
+    val remote: Boolean = true,
 ) {
     fun save(c: Context, id: Int) = sp(c).edit {
         putString("$id", JSONObject().put("theme", theme).put("opacity", opacity).put("art", art).put("title", title).put("feed", feed)
             .put("progress", progress).put("back", back).put("forward", forward).put("next", next).put("speed", speed)
-            .put("inbox", inbox).put("list", list).put("textSize", textSize).put("tap", tap).put("ink", ink).toString())
+            .put("inbox", inbox).put("list", list).put("textSize", textSize).put("tap", tap).put("ink", ink).put("remote", remote).toString())
     }
 
     companion object {
@@ -61,14 +63,16 @@ data class WidgetStyle(
             return WidgetStyle(o.optInt("theme", d.theme), o.optInt("opacity", d.opacity), o.optBoolean("art", d.art), o.optBoolean("title", d.title),
                 o.optBoolean("feed", d.feed), o.optBoolean("progress", d.progress), o.optBoolean("back", d.back), o.optBoolean("forward", d.forward),
                 o.optBoolean("next", d.next), o.optBoolean("speed", d.speed), o.optBoolean("inbox", d.inbox), o.optBoolean("list", d.list),
-                o.optInt("textSize", d.textSize), o.optInt("tap", d.tap), o.optInt("ink", d.ink))
+                o.optInt("textSize", d.textSize), o.optInt("tap", d.tap), o.optInt("ink", d.ink), o.optBoolean("remote", d.remote))
         }
         fun delete(c: Context, id: Int) = sp(c).edit { remove("$id") }
     }
 }
 
 /** Everything a widget shows, read once and drawn into all of them. */
-class WidgetData(val now: Row?, val playing: Boolean, val pos: Long, val dur: Long, val art: Bitmap?, val queue: List<Row>, val inbox: Int, val speed: Float)
+class WidgetData(val now: Row?, val playing: Boolean, val pos: Long, val dur: Long, val art: Bitmap?, val queue: List<Row>, val inbox: Int, val speed: Float,
+                 /** What a television was last seen playing, and its picture. */
+                 val tv: app.crome1394.themisto.remote.TvLast.Seen? = null, val tvArt: Bitmap? = null)
 
 /** The same widget, placed as one row whose tap opens the pop-up player. */
 class PopupWidget : PlayerWidget()
@@ -114,7 +118,8 @@ open class PlayerWidget : AppWidgetProvider() {
             val row = s.id.takeIf { it > 0 }?.let { repo.episodes.row(it) } ?: repo.episodes.lastPlayed() ?: queue.firstOrNull()
             val live = row?.e?.id == s.id
             WidgetData(row, live && s.playing, if (live) s.pos else row?.e?.positionMs ?: 0, if (live && s.dur > 0) s.dur else row?.e?.durationMs ?: 0,
-                row?.let { Art.small(c, it.e.feedId, 192, it.e) }, queue.filter { it.e.id != row?.e?.id }, repo.episodes.inboxCount().first(), Now.speed.value.takeIf { it > 0 } ?: App.it.prefs.speed.value)
+                row?.let { Art.small(c, it.e.feedId, 192, it.e) }, queue.filter { it.e.id != row?.e?.id }, repo.episodes.inboxCount().first(), Now.speed.value.takeIf { it > 0 } ?: App.it.prefs.speed.value,
+                app.crome1394.themisto.remote.TvLast.load(c), app.crome1394.themisto.remote.TvLast.artFile(c).takeIf { it.isFile }?.let { f -> runCatching { android.graphics.BitmapFactory.decodeFile(f.path) }.getOrNull() })
         }
 
         /** With [popup], the widget only shows what's playing: its sheet has every control, so the buttons would repeat them. */
@@ -124,25 +129,32 @@ open class PlayerWidget : AppWidgetProvider() {
             col.set(v, R.id.bg, "setColorFilter", col.bg)
             v.setInt(R.id.bg, "setImageAlpha", s.opacity * 255 / 100)
 
+            // While this phone is idle and a television was last seen playing, the pop-up widget shows that.
+            val tv = d.tv?.takeIf { popup && !d.playing && it.playing }
+            val pos = tv?.pos ?: d.pos
+            val dur = tv?.dur ?: d.dur
             show(v, R.id.art, s.art && width >= 150)
-            if (d.art != null) v.setImageViewBitmap(R.id.art, d.art) else v.setImageViewResource(R.id.art, R.drawable.ic_themisto)
+            val pic = if (tv != null) d.tvArt else d.art
+            if (pic != null) v.setImageViewBitmap(R.id.art, pic) else v.setImageViewResource(R.id.art, R.drawable.ic_themisto)
             show(v, R.id.title, s.title)
-            v.setTextViewText(R.id.title, d.now?.e?.title ?: "Nothing playing")
+            v.setTextViewText(R.id.title, tv?.title ?: d.now?.e?.title ?: "Nothing playing")
             v.setTextViewTextSize(R.id.title, android.util.TypedValue.COMPLEX_UNIT_SP, s.textSize.toFloat())
-            val sub = listOfNotNull(d.now?.feedTitle.takeIf { s.feed }, "Inbox ${d.inbox}".takeIf { s.inbox })
+            val sub = if (tv != null) listOf("On ${tv.tv}", tv.feed) else listOfNotNull(d.now?.feedTitle.takeIf { s.feed }, "Inbox ${d.inbox}".takeIf { s.inbox })
             show(v, R.id.feed, sub.isNotEmpty())
             v.setTextViewText(R.id.feed, sub.joinToString(" · "))
             v.setTextViewTextSize(R.id.feed, android.util.TypedValue.COMPLEX_UNIT_SP, s.textSize - 2f)
             col.set(v, R.id.title, "setTextColor", col.text); col.set(v, R.id.feed, "setTextColor", col.soft)
 
-            show(v, R.id.progress, s.progress && d.dur > 0)
-            if (d.dur > 0) v.setProgressBar(R.id.progress, 1000, (d.pos * 1000 / d.dur).toInt().coerceIn(0, 1000), false)
+            show(v, R.id.progress, s.progress && dur > 0)
+            if (dur > 0) v.setProgressBar(R.id.progress, 1000, (pos * 1000 / dur).toInt().coerceIn(0, 1000), false)
 
             v.setImageViewResource(R.id.play, if (d.playing) R.drawable.ic_pause else R.drawable.ic_play)
-            for (b in listOf(R.id.back, R.id.play, R.id.forward, R.id.next)) col.set(v, b, "setColorFilter", col.text)
+            for (b in listOf(R.id.back, R.id.play, R.id.forward, R.id.next, R.id.remote)) col.set(v, b, "setColorFilter", col.text)
             col.set(v, R.id.speed, "setTextColor", col.text)
             show(v, R.id.back, s.back && !popup); show(v, R.id.forward, s.forward && !popup); show(v, R.id.next, s.next && !popup); show(v, R.id.speed, s.speed && !popup)
             show(v, R.id.play, !popup)
+            show(v, R.id.remote, s.remote && !popup)
+            v.setOnClickPendingIntent(R.id.remote, PendingIntent.getActivity(c, 40, MainActivity.intent(c, "remote"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             // The pop-up widget carries the app's icon on the right, where the play button was.
             show(v, R.id.appmark, popup)
             v.setTextViewText(R.id.speed, speedText(d.speed))

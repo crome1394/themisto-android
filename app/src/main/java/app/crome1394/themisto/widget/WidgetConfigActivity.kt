@@ -76,6 +76,7 @@ class WidgetConfigActivity : ComponentActivity() {
                                 Check("Skip forward", s.forward) { s = s.copy(forward = it) }
                                 Check("Next in queue", s.next) { s = s.copy(next = it) }
                                 Check("Speed", s.speed) { s = s.copy(speed = it) }
+                                Check("TV remote", s.remote) { s = s.copy(remote = it) }
                                 Head("Tapping the widget opens")
                                 Chips(WidgetStyle.TAPS, s.tap) { s = s.copy(tap = it) }
                             }
