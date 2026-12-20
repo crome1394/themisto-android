@@ -86,6 +86,7 @@ fun SettingsScreen(nav: Nav) {
             Section("Backup") {
                 ListItem({ Text("Export OPML file") }, Modifier.clickable { export.launch("themisto-podcasts.opml") }, supportingContent = { Text("Your list of podcasts, readable by other apps") }, colors = clear)
             }
+            Section("TV remote") { SendPodcastsToTv() }
             Section("About") {
                 ListItem({ Text("About Themisto") }, Modifier.clickable { nav.go("about") }, supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}, privacy and licenses") }, colors = clear)
             }

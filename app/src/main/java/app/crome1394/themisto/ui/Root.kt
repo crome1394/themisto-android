@@ -98,6 +98,7 @@ fun Root(nav: Nav) {
             }
         }
         if (player) SwipeDown({ nav.back() }) { PlayerScreen(nav) }
+        TvSyncDialog()
     }
 }
 

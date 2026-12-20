@@ -41,6 +41,8 @@ import app.crome1394.themisto.remote.Tv
 import app.crome1394.themisto.remote.TvLink
 import app.crome1394.themisto.remote.TvNow
 import app.crome1394.themisto.remote.TvRow
+import app.crome1394.themisto.remote.TvSync
+import androidx.compose.foundation.verticalScroll
 
 /**
  * The phone as a remote for Themisto on a television: its queue and inbox on top, the televisions and
@@ -63,6 +65,7 @@ fun RemoteScreen(nav: Nav) {
             if (t != null && r.paired(t)) Box {
                 IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
                 DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Send my podcasts to ${t.name}") }, { menu = false; r.planSync() })
                     DropdownMenuItem({ Text("Forget ${t.name}") }, { menu = false; r.forget(t) })
                 }
             }
@@ -195,4 +198,89 @@ private fun TvEpisode(row: TvRow, picture: androidx.compose.ui.graphics.ImageBit
 private fun Art(picture: androidx.compose.ui.graphics.ImageBitmap?, size: Int, corner: Int = 10) {
     val m = Modifier.size(size.dp).clip(RoundedCornerShape(corner.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
     if (picture != null) Image(picture, null, m, contentScale = ContentScale.Crop) else Box(m)
+}
+
+/** Replacing a television's podcasts with this phone's: offer, what changes, progress, result. Shown over any screen. */
+@Composable
+fun TvSyncDialog() {
+    val r = App.it.remote
+    val sync by r.sync.collectAsState()
+    val tv by r.tv.collectAsState()
+    val name = tv?.name ?: "the television"
+    val s = sync
+    if (s == TvSync.Idle) return
+    val count by produceState(0) { value = App.it.repo.feeds.all(true).count { !it.folder } }
+    @Composable fun names(l: List<String>) = l.take(6).joinToString(", ") + if (l.size > 6) " and ${l.size - 6} more" else ""
+    when (s) {
+        TvSync.Offer -> AlertDialog({ r.endSync() },
+            title = { Text("Send your podcasts to $name?") },
+            text = { Text("$name will have exactly this phone's $count podcasts. Podcasts there that aren't on this phone are removed, with their episodes and downloads. You'll see what changes first.") },
+            confirmButton = { TextButton({ r.planSync() }) { Text("Continue") } },
+            dismissButton = { TextButton({ r.endSync() }) { Text("Not now") } })
+        TvSync.Checking, TvSync.Working -> AlertDialog({},
+            title = { Text(if (s == TvSync.Checking) "Comparing with $name" else "Updating $name") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp))
+                    Text(if (s == TvSync.Checking) "Checking which podcasts differ…" else "Adding and removing podcasts. Each new one is fetched, so this can take a minute.", Modifier.padding(start = 16.dp))
+                }
+            },
+            confirmButton = {})
+        is TvSync.Plan -> if (s.add.isEmpty() && s.remove.isEmpty()) AlertDialog({ r.endSync() },
+            title = { Text("Already the same") },
+            text = { Text("$name has the same ${s.keep} podcasts as this phone.") },
+            confirmButton = { TextButton({ r.endSync() }) { Text("OK") } })
+        else AlertDialog({ r.endSync() },
+            title = { Text("Replace $name's podcasts?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (s.add.isNotEmpty()) Text("Adds ${s.add.size}: ${names(s.add)}", Modifier.padding(bottom = 8.dp))
+                    if (s.remove.isNotEmpty()) Text("Removes ${s.remove.size}, with their episodes and downloads: ${names(s.remove)}", Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.error)
+                    Text("Keeps ${s.keep}, with their episodes and progress.")
+                }
+            },
+            confirmButton = { TextButton({ r.applySync() }) { Text("Replace", color = if (s.remove.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) } },
+            dismissButton = { TextButton({ r.endSync() }) { Text("Cancel") } })
+        is TvSync.Done -> AlertDialog({ r.endSync() },
+            title = { Text("$name has your podcasts") },
+            text = {
+                Text(listOfNotNull(
+                    "Added ${s.added}, removed ${s.removed}.",
+                    if (s.failed.isNotEmpty()) "Couldn't add ${s.failed.size}: ${names(s.failed)}" else null,
+                ).joinToString("\n\n"))
+            },
+            confirmButton = { TextButton({ r.endSync() }) { Text("OK") } })
+        is TvSync.Failed -> AlertDialog({ r.endSync() },
+            title = { Text("Couldn't send podcasts") },
+            text = { Text(s.why) },
+            confirmButton = { TextButton({ r.endSync() }) { Text("OK") } })
+        TvSync.Idle -> {}
+    }
+}
+
+/** Settings: pick a paired television to send this phone's podcasts to. */
+@Composable
+fun SendPodcastsToTv() {
+    val r = App.it.remote
+    var open by remember { mutableStateOf(false) }
+    ListItem({ Text("Send podcasts to a TV") }, Modifier.clickable { open = true; r.start() },
+        supportingContent = { Text("Replace a television's podcasts with this phone's") },
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
+    if (open) {
+        val found by r.found.collectAsState()
+        val paired = found.filter { r.paired(it) }
+        fun close() { open = false; r.stop() }
+        AlertDialog({ close() },
+            title = { Text("Send podcasts to") },
+            text = {
+                Column {
+                    if (paired.isEmpty()) Text(if (found.isEmpty()) "Looking for televisions…" else "No paired television found. Pair one in the Remote tab first.")
+                    paired.forEach { t ->
+                        ListItem({ Text(t.name) }, Modifier.clickable { open = false; r.syncTo(t, held = true) }, leadingContent = { Icon(Icons.Default.Tv, null) })
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton({ close() }) { Text("Cancel") } })
+    }
 }

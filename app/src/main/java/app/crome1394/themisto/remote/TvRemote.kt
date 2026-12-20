@@ -14,6 +14,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
+import app.crome1394.themisto.App
 import org.json.JSONObject
 import java.io.BufferedWriter
 import java.net.Inet4Address
@@ -32,6 +33,18 @@ data class TvNow(
 
 /** An episode in a television's inbox or queue. */
 data class TvRow(val id: Long, val title: String, val feed: String, val date: Long, val dur: Long, val pos: Long, val played: Boolean, val video: Boolean, val art: String)
+
+/** Replacing a television's podcasts with this phone's, one step at a time. */
+sealed interface TvSync {
+    data object Idle : TvSync
+    /** Just paired: offer to send the podcasts. */
+    data object Offer : TvSync
+    data object Checking : TvSync
+    data class Plan(val add: List<String>, val remove: List<String>, val keep: Int) : TvSync
+    data object Working : TvSync
+    data class Done(val added: Int, val failed: List<String>, val removed: Int) : TvSync
+    data class Failed(val why: String) : TvSync
+}
 
 sealed interface TvLink {
     data object Idle : TvLink
@@ -55,6 +68,13 @@ class TvRemote(private val c: Context) {
     val queue = MutableStateFlow<List<TvRow>?>(null)
     /** Pictures by key, for this session only. */
     val art = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+    val sync = MutableStateFlow<TvSync>(TvSync.Idle)
+    /** Plan a sync as soon as the television answers. */
+    @Volatile private var syncOnConnect = false
+    /** Settings started the search only to sync; it ends with the sync. */
+    private var heldForSync = false
+    /** Screens using the remote; the search and connection end when the last one leaves. */
+    private var users = 0
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val nsd = c.getSystemService(NsdManager::class.java)
@@ -69,6 +89,7 @@ class TvRemote(private val c: Context) {
     val lastTv: String? get() = sp.getString("last", null)
 
     fun start() {
+        users++
         if (discovery != null) return
         val l = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(type: String) {}
@@ -83,6 +104,8 @@ class TvRemote(private val c: Context) {
     }
 
     fun stop() {
+        users = (users - 1).coerceAtLeast(0)
+        if (users > 0) return
         discovery?.let { runCatching { nsd.stopServiceDiscovery(it) } }
         discovery = null
         disconnect()
@@ -116,6 +139,8 @@ class TvRemote(private val c: Context) {
     }
 
     fun disconnect() {
+        syncOnConnect = false
+        if (sync.value != TvSync.Idle && sync.value !is TvSync.Done) sync.value = TvSync.Idle
         session?.cancel(); session = null
         out = null
         tv.value = null; now.value = null; inbox.value = null; queue.value = null
@@ -137,12 +162,29 @@ class TvRemote(private val c: Context) {
                 val line = runInterruptible { r.readLine() } ?: break
                 val o = runCatching { JSONObject(line) }.getOrNull() ?: continue
                 when (o.optString("op")) {
-                    "unpaired" -> { sp.edit { remove("token:${t.id}") }; send("pair", "name" to phoneName()) }
+                    "unpaired" -> {
+                        sp.edit { remove("token:${t.id}") }
+                        // A sync from Settings has nowhere to type a code.
+                        if (syncOnConnect) { syncOnConnect = false; sync.value = TvSync.Failed("${t.name} no longer knows this phone. Pair it again in the Remote tab."); break }
+                        send("pair", "name" to phoneName())
+                    }
                     "pairing" -> link.value = TvLink.Code(false)
                     "wrong" -> link.value = TvLink.Code(true)
                     "canceled" -> { link.value = TvLink.Lost("Pairing was canceled on ${t.name}."); break }
-                    "paired" -> sp.edit { putString("token:${t.id}", o.getString("token")) }
-                    "welcome" -> { sp.edit { putString("last", t.id) }; link.value = TvLink.Connected; send("list", "what" to "queue"); send("list", "what" to "inbox") }
+                    "paired" -> { sp.edit { putString("token:${t.id}", o.getString("token")) }; if (!syncOnConnect) sync.value = TvSync.Offer }
+                    "welcome" -> {
+                        sp.edit { putString("last", t.id) }; link.value = TvLink.Connected; send("list", "what" to "queue"); send("list", "what" to "inbox")
+                        if (syncOnConnect) { syncOnConnect = false; planSync() }
+                    }
+                    "feeds-plan" -> {
+                        val titles = myFeeds().associate { it.url to it.title }
+                        fun strings(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+                        sync.value = TvSync.Plan(strings("add").map { titles[it] ?: it }, strings("remove"), o.optInt("keep"))
+                    }
+                    "feeds-done" -> {
+                        sync.value = TvSync.Done(o.optInt("added"), o.optJSONArray("failed")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(), o.optInt("removed"))
+                        refreshLists()
+                    }
                     "now" -> now.value = parseNow(o)?.also { want(it.art) }
                     "list" -> {
                         val rows = o.optJSONArray("rows")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { j ->
@@ -160,14 +202,21 @@ class TvRemote(private val c: Context) {
                 }
             }
             if (link.value !is TvLink.Lost) link.value = TvLink.Lost("${t.name} closed the connection.")
+            syncLost(t)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             link.value = TvLink.Lost("Can't reach ${t.name}. Is it on, with Themisto installed?")
+            syncLost(t)
         } finally {
             out = null
             runCatching { s.close() }
         }
+    }
+
+    private fun syncLost(t: Tv) {
+        syncOnConnect = false
+        if (sync.value == TvSync.Checking || sync.value == TvSync.Working) sync.value = TvSync.Failed("Lost the connection to ${t.name}.")
     }
 
     private fun want(key: String) {
@@ -194,6 +243,30 @@ class TvRemote(private val c: Context) {
     /** Plays an episode from the television's own lists, then reads them again. */
     fun play(id: Long) { send("play", "id" to id); scope.launch { delay(800); refreshLists() } }
     fun refreshLists() { send("list", "what" to "queue"); send("list", "what" to "inbox") }
+
+    private suspend fun myFeeds() = App.it.repo.feeds.all(true).filter { !it.folder }
+
+    private suspend fun feedsJson() = org.json.JSONArray().apply { myFeeds().forEach { put(JSONObject().put("url", it.url).put("user", it.user).put("pass", it.pass)) } }
+
+    /** Asks the television what taking this phone's podcasts would change. */
+    fun planSync() { sync.value = TvSync.Checking; scope.launch { send("feeds", "apply" to false, "feeds" to feedsJson()) } }
+
+    fun applySync() {
+        // Leaving the Remote tab mid-way mustn't drop the connection before the television answers.
+        if (!heldForSync) { heldForSync = true; users++ }
+        sync.value = TvSync.Working; scope.launch { send("feeds", "apply" to true, "feeds" to feedsJson()) }
+    }
+
+    /** From Settings: connect to [t] if need be, then plan. The search started for it ends with it. */
+    fun syncTo(t: Tv, held: Boolean) {
+        heldForSync = heldForSync || held
+        if (tv.value?.id == t.id && link.value == TvLink.Connected) planSync() else { connect(t); syncOnConnect = true; sync.value = TvSync.Checking }
+    }
+
+    fun endSync() {
+        sync.value = TvSync.Idle
+        if (heldForSync) { heldForSync = false; stop() }
+    }
 
     /** Forgets this pairing on both sides. */
     fun forget(t: Tv) {
