@@ -3,6 +3,8 @@
 Add it from Settings, Add widget to home screen, or from the home screen's own widget list. Placing it
 from the home screen's list opens its options. Change them any time in Settings, Customize widget.
 
+<img src="images/widget.png" width="240" alt="Player widget above, pop-up widget below"> <img src="images/widget-settings.png" width="240" alt="Widget options">
+
 | Option | Choices |
 |---|---|
 | Transparency | 0 to 100% |
@@ -23,6 +25,8 @@ speeds) slide up over the home screen without opening the app. Swipe the sheet d
 press Back to close it; tap the title to open the app. The Themisto icon at the sheet's top right opens the
 app. It has no buttons of its own, since the sheet has them all, and its options leave out the button and
 tap choices.
+
+<img src="images/popup.png" width="240" alt="Pop-up player over the home screen">
 
 With a television paired in the Remote tab, and this phone idle while the television plays, the widget
 shows what the television is playing, and the sheet opens on its controls. Chips at the top of the sheet

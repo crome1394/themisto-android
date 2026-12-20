@@ -14,9 +14,9 @@ Android Auto, and leaves out the rest. No account, no ads, no tracking.
 |---|---|---|---|
 | ![Podcast grid](docs/images/podcasts.png) | ![Inbox grouped by podcast, one pinned](docs/images/inbox.png) | ![Queue](docs/images/queue.png) | ![Player with speed buttons and ruler](docs/images/player.png) |
 
-| Dark | Auto-download by host | Themes | Widget |
+| Dark | Auto-download by host | Widgets | Pop-up player |
 |---|---|---|---|
-| ![Dark mode](docs/images/dark.png) | ![Auto-download rules](docs/images/auto-download.png) | ![Themes](docs/images/themes.png) | ![Widget](docs/images/widget.png) |
+| ![Dark mode](docs/images/dark.png) | ![Auto-download rules](docs/images/auto-download.png) | ![Player widget and one-row pop-up widget](docs/images/widget.png) | ![Player controls over the home screen](docs/images/popup.png) |
 
 More in the [screenshot gallery](docs/screenshots.md).
 
