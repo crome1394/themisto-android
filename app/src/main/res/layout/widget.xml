@@ -14,6 +14,7 @@
                     <TextView android:id="@+id/speed" android:layout_width="wrap_content" android:minWidth="40dp" android:layout_height="40dp" android:gravity="center" android:fontFamily="sans-serif-medium" android:background="?android:attr/selectableItemBackgroundBorderless" />
                 </LinearLayout>
             </LinearLayout>
+            <ImageView android:id="@+id/appmark" android:layout_width="32dp" android:layout_height="32dp" android:layout_marginStart="12dp" android:src="@drawable/widget_appmark" android:clipToOutline="true" android:visibility="gone" android:contentDescription="Themisto" />
         </LinearLayout>
         <ProgressBar android:id="@+id/progress" style="@android:style/Widget.Material.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="2dp" />
         <LinearLayout android:id="@+id/list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="4dp" />

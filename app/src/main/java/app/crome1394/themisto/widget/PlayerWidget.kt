@@ -143,6 +143,8 @@ open class PlayerWidget : AppWidgetProvider() {
             col.set(v, R.id.speed, "setTextColor", col.text)
             show(v, R.id.back, s.back && !popup); show(v, R.id.forward, s.forward && !popup); show(v, R.id.next, s.next && !popup); show(v, R.id.speed, s.speed && !popup)
             show(v, R.id.play, !popup)
+            // The pop-up widget carries the app's icon on the right, where the play button was.
+            show(v, R.id.appmark, popup)
             v.setTextViewText(R.id.speed, speedText(d.speed))
 
             // The list takes whatever height the player part leaves.

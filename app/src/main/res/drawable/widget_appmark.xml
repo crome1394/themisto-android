@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon as the launcher shows it: the mark on its tile. The foreground is drawn on 108
+     units of which the launcher shows the middle 72, so it overflows the tile by a quarter each side. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/icon_bg" />
+            <corners android:radius="8dp" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_launcher_fg" android:left="-8dp" android:top="-8dp" android:right="-8dp" android:bottom="-8dp" />
+</layer-list>
