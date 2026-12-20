@@ -74,7 +74,8 @@ fun Root(nav: Nav) {
             floatingActionButton = { if (top == null && nav.tab == 0) AddButton(nav) },
             bottomBar = {
                 Column {
-                    MiniPlayer(nav)
+                    // On the TV remote, the phone's own player would be mistaken for the television's.
+                    if (top != "remote") MiniPlayer(nav)
                     if (top == null && !compact) Tabs(nav) else Spacer(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding())
                 }
             },
@@ -89,6 +90,7 @@ fun Root(nav: Nav) {
                     top == "themes" -> ThemesScreen(nav)
                     top == "search" -> SearchScreen(nav)
                     top == "settings" -> SettingsScreen(nav)
+                    top == "remote" -> RemoteScreen(nav)
                     top.startsWith("feed/") -> FeedScreen(nav, top.substringAfter('/').toLong())
                     top.startsWith("feedset/") -> FeedSettingsScreen(nav, top.substringAfter('/').toLong())
                     top.startsWith("auto/") -> AutoScreen(nav, top.substringAfter('/').toLong())

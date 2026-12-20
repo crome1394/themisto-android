@@ -14,6 +14,8 @@ class App : Application() {
     lateinit var prefs: Prefs; private set
     lateinit var repo: Repo; private set
     val link by lazy { PlayerLink(this) }
+    /** The phone as a remote for Themisto on a television. */
+    val remote by lazy { app.crome1394.themisto.remote.TvRemote(this) }
 
     override fun onCreate() {
         super.onCreate()

@@ -189,18 +189,26 @@ fun Transport(m: MediaController?, playing: Boolean, id: Long, size: Int, tint: 
     val fwd by App.it.prefs.skipForward.flow.collectAsState()
     // A folder always has a file before (or a start to go back to); a podcast only when another was left unfinished.
     val earlier by remember(id) { App.it.repo.episodes.before(id) }.collectAsState(null)
-    val canBack = folder || earlier != null
+    TransportKeys(playing, folder || earlier != null, back, fwd, size, tint, folder,
+        prev = { m?.sendCustomCommand(PlaybackService.PREVIOUS, android.os.Bundle.EMPTY) }, rewind = { m?.seekBack() },
+        toggle = { App.it.link.toggle(id) }, forward = { m?.seekForward() }, next = { m?.sendCustomCommand(PlaybackService.NEXT, android.os.Bundle.EMPTY) })
+}
+
+/** The player's row of buttons, for whichever player they work: this phone's, or a television's. */
+@Composable
+fun TransportKeys(playing: Boolean, canBack: Boolean, back: Int, fwd: Int, size: Int, tint: Color, folder: Boolean,
+                  prev: () -> Unit, rewind: () -> Unit, toggle: () -> Unit, forward: () -> Unit, next: () -> Unit) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            IconButton({ m?.sendCustomCommand(PlaybackService.PREVIOUS, android.os.Bundle.EMPTY) }, Modifier.size(56.dp), enabled = canBack) {
+            IconButton(prev, Modifier.size(56.dp), enabled = canBack) {
                 Icon(Icons.Default.SkipPrevious, if (folder) "Previous" else "Previous episode", Modifier.size(34.dp), if (canBack) tint else tint.copy(alpha = 0.38f))
             }
             Text("Previous", style = MaterialTheme.typography.labelSmall, color = if (canBack) tint else tint.copy(alpha = 0.38f))
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton({ m?.seekBack() }, Modifier.size(56.dp)) { Icon(Icons.Default.FastRewind, "Back $back seconds", Modifier.size(34.dp), tint) }; Text("${back}s", style = MaterialTheme.typography.labelSmall, color = tint) }
-        FilledIconButton({ App.it.link.toggle(id) }, Modifier.size(size.dp)) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(36.dp)) }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton({ m?.seekForward() }, Modifier.size(56.dp)) { Icon(Icons.Default.FastForward, "Forward $fwd seconds", Modifier.size(34.dp), tint) }; Text("${fwd}s", style = MaterialTheme.typography.labelSmall, color = tint) }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton({ m?.sendCustomCommand(PlaybackService.NEXT, android.os.Bundle.EMPTY) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, if (folder) "Next" else "Next in queue", Modifier.size(34.dp), tint) }; Text("Next", style = MaterialTheme.typography.labelSmall, color = tint) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton(rewind, Modifier.size(56.dp)) { Icon(Icons.Default.FastRewind, "Back $back seconds", Modifier.size(34.dp), tint) }; Text("${back}s", style = MaterialTheme.typography.labelSmall, color = tint) }
+        FilledIconButton(toggle, Modifier.size(size.dp)) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(36.dp)) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton(forward, Modifier.size(56.dp)) { Icon(Icons.Default.FastForward, "Forward $fwd seconds", Modifier.size(34.dp), tint) }; Text("${fwd}s", style = MaterialTheme.typography.labelSmall, color = tint) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) { IconButton(next, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, if (folder) "Next" else "Next in queue", Modifier.size(34.dp), tint) }; Text("Next", style = MaterialTheme.typography.labelSmall, color = tint) }
     }
 }
 
@@ -208,14 +216,18 @@ fun Transport(m: MediaController?, playing: Boolean, id: Long, size: Int, tint: 
 fun SpeedRow(m: MediaController?) {
     val all by App.it.prefs.speed.flow.collectAsState()
     val own by Now.speed.collectAsState()
-    val speed = if (own > 0) own else all
+    SpeedChips(if (own > 0) own else all) { m?.playbackParameters = PlaybackParameters(it) }
+}
+
+@Composable
+fun SpeedChips(speed: Float, pick: (Float) -> Unit) {
     val scroll = rememberScrollState()
     val i = PlaybackService.SPEEDS.indexOfFirst { abs(it - speed) < 0.01f }
     // Keep the chosen speed in view.
     LaunchedEffect(scroll.maxValue) { if (i >= 0) scroll.scrollTo(scroll.maxValue * i / (PlaybackService.SPEEDS.size - 1)) }
     Row(Modifier.fillMaxWidth().horizontalScroll(scroll), Arrangement.spacedBy(8.dp)) {
         PlaybackService.SPEEDS.forEach { v ->
-            FilterChip(abs(v - speed) < 0.01f, { m?.playbackParameters = PlaybackParameters(v) }, { Text(PlayerWidget.speedText(v)) },
+            FilterChip(abs(v - speed) < 0.01f, { pick(v) }, { Text(PlayerWidget.speedText(v)) },
                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary))
         }
     }
