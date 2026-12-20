@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 (2026-12-20)
+
+- Pop-up player widget: a one-row widget with the Themisto icon. Tap it and the player's controls slide
+  up over the home screen without opening the app. The regular widget can open it too.
+- Hold an episode in the inbox, queue or a podcast to select it, then tap others. The queue's bar
+  removes them (with Undo), deletes their downloads, marks them played or downloads them.
+- Keep downloads by age now holds for the queue: older episodes leave it whether or not they were
+  downloaded, and with automatic downloads on, every wanted episode in the window downloads.
+- New sort: newest first, then A–Z, for feeds that post many episodes a day.
+
 ## 0.2.1 (2026-12-07)
 
 - Video episodes no longer fail with "Decoder init failed" after the app has been in the background.

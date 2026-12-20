@@ -5,11 +5,11 @@
 | Where | Gesture | Does |
 |---|---|---|
 | Any list | Tap | Opens show notes |
-| Any list | Hold | Menu: stream, queue, save, mark played, share |
-| Inbox, podcast page | Tap the round icon | Selects; act on several at once |
+| Inbox, queue, podcast page | Hold, or tap the round icon | Selects; then tap others and act on several at once |
+| Downloads, search | Hold | Menu: stream, queue, save, mark played, share |
 | Inbox | Swipe right / left | Adds to queue / removes from inbox. Change in Settings |
 | Podcast page, search | Swipe right / left | Adds to queue / marks played. Change in Settings |
-| Queue | Hold and drag | Reorders. Hold and release opens the menu |
+| Queue | Hold and drag | Reorders |
 | Queue | Swipe right / left | Plays / removes |
 | Downloads | Swipe right / left | Adds to queue / deletes or cancels |
 | Grid | Hold and drag | Rearranges. Hold and release opens the menu |
@@ -32,7 +32,9 @@ it, and puts an episode here if it wasn't. The red arrow restarts from where it 
 
 Finished downloads join the queue (Settings can turn that off). Starting an episode adds it at the top.
 The filter button groups (by podcast, by date range, or by day)
-and sorts (my order, newest or oldest first, or by title A–Z or Z–A, where "Episode 9" comes before "Episode 10"). A podcast's own page groups by date range or by day. The queue always plays as shown. Dragging switches back to my order.
+and sorts (my order, newest or oldest first, newest first then A–Z, or by title A–Z or Z–A, where "Episode 9" comes before "Episode 10"). Newest first then A–Z puts the newest day first and a day's episodes in title order, for feeds that post many a day. A podcast's own page groups by date range or by day. The queue always plays as shown. Dragging switches back to my order.
+
+Hold an episode and let go to select it, then tap others. The bar at the top selects all, removes them from the queue (with Undo), deletes their downloads (it asks first; they stay in their podcasts), marks them played, or downloads them.
 
 ## Download or save
 
@@ -77,7 +79,7 @@ Open a podcast and tap the sliders icon.
 | Check for new episodes, notify | Turn off a feed without unsubscribing |
 | Put them in | Inbox, queue or neither |
 | Automatic downloads | See [Auto-download rules](auto-download.md) |
-| Keep downloads | By number (the newest N) or by age (published in the last N days). Saved and started ones stay. Checked after each download and refresh |
+| Keep downloads | By number (the newest N) or by age (published in the last N days). By age, with automatic downloads on, every wanted episode in the window still in the inbox or queue downloads; older ones lose their download and leave the queue but stay in the podcast. Saved and started ones stay. Checked after each download and refresh |
 | Speed | Its own speed. Changing speed while it plays updates this |
 | Skip at the start, at the end | For intros and outros |
 

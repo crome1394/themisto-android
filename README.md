@@ -26,15 +26,15 @@ More in the [screenshot gallery](docs/screenshots.md).
 |---|---|
 | **Grid** | Feed icons, arranged by name or by hand. Pick a picture or symbol for a feed that has no icon. |
 | **Pins** | Keep chosen podcasts at the top of the inbox or queue. |
-| **Inbox** | New episodes wait here. A canceled or failed download stays, ready to restart where it stopped. |
-| **Queue** | Hold and drag to reorder. Group by podcast or date, sort by date or title; it plays in the order shown. |
+| **Inbox** | New episodes wait here. A canceled or failed download stays, ready to restart where it stopped. Hold to select several and act on them together. |
+| **Queue** | Hold and drag to reorder, or hold to select several and remove, delete or mark them at once. Group by podcast or date, sort by date, title, or newest day with titles A–Z; it plays in the order shown. |
 | **Folders** | Your own music, lectures or episodes from a folder on the phone, under one tile. Collapse subfolders to skip them; repeat starts over. MP3, FLAC, M4A, OGG, Opus. |
-| **Auto-download** | Every episode, or only those that mention a host or phrase, with a live preview. |
+| **Auto-download** | Every episode, or only those that mention a host or phrase, with a live preview. Keep the last N days: all of them download, older ones leave the queue. |
 | **Playback** | 0.5× to 3×, a seek bar with percent marks, sleep timer, skip intro and outro. Previous goes back to the episode you were on. |
 | **Video** | Double-tap for full screen. Keeps playing with the screen off. |
 | **Gestures** | Swipe actions you choose, swipe between tabs, pull to refresh, swipe the player down and the mini player up. |
 | **Themes** | Nine choices, each light and dark, plus pure black. |
-| **Widget** | Transparency, colors, text size, buttons and queue, set for each widget. |
+| **Widget** | Transparency, colors, text size, buttons and queue, set for each widget. A one-row pop-up widget opens the player's controls over the home screen. |
 | **Car** | Browse, search and voice in Android Auto. |
 | **Yours** | OPML in and out, saved episodes, logins for private feeds. |
 
