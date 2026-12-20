@@ -61,9 +61,13 @@ object Group {
 
 object Sort {
     const val MANUAL = 0; const val NEWEST = 1; const val OLDEST = 2; const val TITLE_AZ = 3; const val TITLE_ZA = 4
-    val NAMES = listOf("My order", "Newest first", "Oldest first", "Title A–Z", "Title Z–A")
-    fun byDate(sort: Int) = sort == NEWEST || sort == OLDEST
+    /** Newest day first, and a day's episodes by title, for feeds that post many a day. */
+    const val NEWEST_DAY_AZ = 5
+    val NAMES = listOf("My order", "Newest first", "Oldest first", "Title A–Z", "Title Z–A", "Newest first, then A–Z")
+    fun byDate(sort: Int) = sort == NEWEST || sort == OLDEST || sort == NEWEST_DAY_AZ
+    private fun day(t: Long) = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalDate()
     fun of(rows: List<Row>, sort: Int) = when (sort) {
+        NEWEST_DAY_AZ -> rows.sortedWith(compareByDescending<Row> { day(it.e.pubDate) }.thenBy(Natural) { it.e.title })
         NEWEST -> rows.sortedByDescending { it.e.pubDate }
         OLDEST -> rows.sortedBy { it.e.pubDate }
         TITLE_AZ -> rows.sortedWith(compareBy(Natural) { it.e.title })

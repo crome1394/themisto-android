@@ -238,7 +238,7 @@ fun FeedScreen(nav: Nav, id: Long) {
             if (f.folder) IconButton({ App.it.scope.launch { App.it.repo.feeds.loop(f.id, !f.loop) } }) {
                 Icon(if (f.loop) Icons.Default.RepeatOn else Icons.Default.Repeat, if (f.loop) "Repeat is on" else "Repeat is off", tint = if (f.loop) MaterialTheme.colorScheme.primary else LocalContentColor.current)
             }
-            else ArrangeButton(App.it.prefs.feedGroup, App.it.prefs.feedSort, listOf(Sort.NEWEST, Sort.OLDEST), listOf(Group.NONE, Group.DATE, Group.DAY))
+            else ArrangeButton(App.it.prefs.feedGroup, App.it.prefs.feedSort, listOf(Sort.NEWEST, Sort.NEWEST_DAY_AZ, Sort.OLDEST), listOf(Group.NONE, Group.DATE, Group.DAY))
             IconButton({ nav.go("feedset/$id") }) { Icon(Icons.Default.Tune, if (f.folder) "Folder settings" else "Podcast settings") }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
             DropdownMenu(menu, { menu = false }) {
