@@ -75,7 +75,7 @@ fun Root(nav: Nav) {
             bottomBar = {
                 Column {
                     // On the TV remote, the phone's own player would be mistaken for the television's.
-                    if (top != "remote") MiniPlayer(nav)
+                    if (top != null || nav.tab != REMOTE_TAB) MiniPlayer(nav)
                     if (top == null && !compact) Tabs(nav) else Spacer(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding())
                 }
             },
@@ -90,7 +90,6 @@ fun Root(nav: Nav) {
                     top == "themes" -> ThemesScreen(nav)
                     top == "search" -> SearchScreen(nav)
                     top == "settings" -> SettingsScreen(nav)
-                    top == "remote" -> RemoteScreen(nav)
                     top.startsWith("feed/") -> FeedScreen(nav, top.substringAfter('/').toLong())
                     top.startsWith("feedset/") -> FeedSettingsScreen(nav, top.substringAfter('/').toLong())
                     top.startsWith("auto/") -> AutoScreen(nav, top.substringAfter('/').toLong())
@@ -114,7 +113,8 @@ private fun Tabs(nav: Nav) {
     }
 }
 
-private val TAB_ITEMS = listOf(Icons.Default.GridView to "Podcasts", Icons.Default.Inbox to "Inbox", Icons.AutoMirrored.Filled.QueueMusic to "Queue", Icons.Default.Download to "Downloads")
+private val TAB_ITEMS = listOf(Icons.Default.GridView to "Podcasts", Icons.Default.Inbox to "Inbox", Icons.AutoMirrored.Filled.QueueMusic to "Queue", Icons.Default.Download to "Downloads", Icons.Default.Tv to "Remote")
+private const val REMOTE_TAB = 4
 
 @Composable
 private fun Rail(nav: Nav) {
@@ -142,7 +142,7 @@ private fun Modifier.tabSwipe(nav: Nav): Modifier {
     })
 }
 
-/** The four tabs, sliding in from the side they're on. */
+/** The tabs, sliding in from the side they're on. */
 @Composable
 private fun TabPages(nav: Nav) {
     val mode by App.it.prefs.tabSwipe.flow.collectAsState()
@@ -150,7 +150,7 @@ private fun TabPages(nav: Nav) {
         val dir = if (targetState > initialState) 1 else -1
         (slideInHorizontally(tween(220)) { it / 5 * dir } + fadeIn(tween(220))) togetherWith (slideOutHorizontally(tween(180)) { -it / 5 * dir } + fadeOut(tween(160)))
     }, label = "tabs") { t ->
-        when (t) { 0 -> PodcastsScreen(nav); 1 -> InboxScreen(nav); 2 -> QueueScreen(nav); else -> DownloadsScreen(nav) }
+        when (t) { 0 -> PodcastsScreen(nav); 1 -> InboxScreen(nav); 2 -> QueueScreen(nav); 3 -> DownloadsScreen(nav); else -> RemoteScreen(nav) }
     }
 }
 

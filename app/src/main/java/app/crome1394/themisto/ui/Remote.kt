@@ -1,6 +1,16 @@
 package app.crome1394.themisto.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import app.crome1394.themisto.data.Collapse
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -11,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,8 +43,8 @@ import app.crome1394.themisto.remote.TvNow
 import app.crome1394.themisto.remote.TvRow
 
 /**
- * The phone as a remote for Themisto on a television: pick a television, see what it plays, work it
- * with this player's controls, and start episodes from its own queue and inbox. Connected only while open.
+ * The phone as a remote for Themisto on a television: its queue and inbox on top, the televisions and
+ * a player that works like this phone's own at the bottom. Connected only while the tab is open.
  */
 @Composable
 fun RemoteScreen(nav: Nav) {
@@ -44,9 +53,11 @@ fun RemoteScreen(nav: Nav) {
     val found by r.found.collectAsState()
     val tv by r.tv.collectAsState()
     val link by r.link.collectAsState()
+    val now by r.now.collectAsState()
+    val art by r.art.collectAsState()
     var menu by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Bar({ Text("TV remote") }, { IconButton(nav::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }) {
+    Column(Modifier.fillMaxSize()) {
+        TabHeader(nav, "Remote", tv?.name) {
             if (link == TvLink.Connected) IconButton({ r.refreshLists() }) { Icon(Icons.Default.Refresh, "Refresh lists") }
             val t = tv
             if (t != null && r.paired(t)) Box {
@@ -56,21 +67,68 @@ fun RemoteScreen(nav: Nav) {
                 }
             }
         }
+        Box(Modifier.weight(1f)) {
+            val t = tv
+            when {
+                t == null && found.isEmpty() -> Empty(Icons.Default.Tv, "Looking for televisions", "Themisto for TV must be installed, and the television on and on this network.")
+                t == null -> Empty(Icons.Default.Tv, "Pick a television", "Below. The first time, the television shows a code to type here.")
+                link is TvLink.Code -> CodeEntry(t, (link as TvLink.Code).wrong) { r.code(it) }
+                link is TvLink.Lost -> Empty(Icons.Default.WifiOff, "Not connected", (link as TvLink.Lost).why) { Button({ r.connect(t) }) { Text("Try again") } }
+                link != TvLink.Connected -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+                else -> TvLists(t, now)
+            }
+        }
         // Every television found, paired ones marked; the chosen one is selected.
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 6.dp), Arrangement.spacedBy(8.dp)) {
             found.forEach { t ->
                 FilterChip(tv?.id == t.id, { if (tv?.id == t.id) r.disconnect() else r.connect(t) }, { Text(t.name) },
                     leadingIcon = { Icon(if (r.paired(t)) Icons.Default.Tv else Icons.Default.AddLink, null, Modifier.size(18.dp)) })
             }
         }
-        val t = tv
-        when {
-            t == null && found.isEmpty() -> Empty(Icons.Default.Tv, "Looking for televisions", "Themisto for TV must be installed, and the television on and on this network.")
-            t == null -> Empty(Icons.Default.Tv, "Pick a television", "The first time, the television shows a code to type here.")
-            link is TvLink.Code -> CodeEntry(t, (link as TvLink.Code).wrong) { r.code(it) }
-            link is TvLink.Lost -> Empty(Icons.Default.WifiOff, "Not connected", (link as TvLink.Lost).why) { Button({ r.connect(t) }) { Text("Try again") } }
-            link != TvLink.Connected -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            else -> Connected(t)
+        val n = now
+        if (link == TvLink.Connected && n != null) TvMiniPlayer(n, art[n.art])
+    }
+}
+
+/** Like the phone's mini player: tap or swipe up for the controls, swipe down or the small arrow to hide them. */
+@Composable
+private fun TvMiniPlayer(n: TvNow, picture: androidx.compose.ui.graphics.ImageBitmap?) {
+    val r = App.it.remote
+    var open by rememberSaveable { mutableStateOf(false) }
+    var dragged by remember { mutableFloatStateOf(0f) }
+    val need = with(LocalDensity.current) { 28.dp.toPx() }
+    val drag = rememberDraggableState { d -> dragged += d; if (dragged < -need) open = true else if (dragged > need) open = false }
+    // The television reports each second; a seek or skip shows at once rather than on the next report.
+    var pos by remember(n.id) { mutableLongStateOf(n.pos) }
+    LaunchedEffect(n.pos) { pos = n.pos }
+    Card(Modifier.padding(horizontal = 8.dp, vertical = 6.dp).draggable(drag, Orientation.Vertical, onDragStarted = { dragged = 0f })
+        .semantics { customActions = listOf(CustomAccessibilityAction(if (open) "Hide controls" else "Show controls") { open = !open; true }) },
+        shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface)) {
+        Column {
+            Box(Modifier.fillMaxWidth()) {
+                Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).size(32.dp, 4.dp).background(LocalContentColor.current.copy(alpha = 0.35f), CircleShape))
+            }
+            Row(Modifier.clickable(onClickLabel = if (open) "Hide controls" else "Show controls") { open = !open }.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Art(picture, 44, 22)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(n.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(n.feed, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                }
+                val spot by App.it.prefs.collapse.flow.collectAsState()
+                if (open && spot != Collapse.OFF) TinyCollapse("Hide controls", LocalContentColor.current, LocalContentColor.current.copy(alpha = 0.12f)) { open = false }
+                IconButton({ r.send("toggle") }) { Icon(if (n.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (n.playing) "Pause" else "Play") }
+            }
+            AnimatedVisibility(open) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    SeekBar(pos, n.dur) { pos = it; r.send("seek", "pos" to it) }
+                    TransportKeys(n.playing, n.prev, n.back, n.fwd, 52, LocalContentColor.current, n.folder,
+                        prev = { r.send("prev") }, rewind = { pos = (pos - n.back * 1000L).coerceAtLeast(0); r.send("back") }, toggle = { r.send("toggle") },
+                        forward = { pos = (pos + n.fwd * 1000L).coerceAtMost(n.dur); r.send("forward") }, next = { r.send("next") })
+                    SpeedChips(n.speed) { r.send("speed", "speed" to it.toDouble()) }
+                }
+            }
+            if (n.dur > 0 && !open) LinearProgressIndicator({ (pos.toFloat() / n.dur).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(2.dp), drawStopIndicator = {})
         }
     }
 }
@@ -94,18 +152,14 @@ private fun CodeEntry(t: Tv, wrong: Boolean, send: (String) -> Unit) {
 }
 
 @Composable
-private fun Connected(t: Tv) {
+private fun TvLists(t: Tv, n: TvNow?) {
     val r = App.it.remote
-    val now by r.now.collectAsState()
     val queue by r.queue.collectAsState()
     val inbox by r.inbox.collectAsState()
     val art by r.art.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        val n = now
-        if (n == null) Text("Nothing playing on ${t.name}. Pick an episode below.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else NowPlaying(n, art[n.art])
-        SecondaryTabRow(tab) {
+        SecondaryTabRow(tab, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
             Tab(tab == 0, { tab = 0 }, text = { Text("Queue" + (queue?.size?.let { " ($it)" } ?: "")) })
             Tab(tab == 1, { tab = 1 }, text = { Text("Inbox" + (inbox?.size?.let { " ($it)" } ?: "")) })
         }
@@ -117,30 +171,6 @@ private fun Connected(t: Tv) {
                 items(rows, key = { it.id }) { row -> TvEpisode(row, art[row.art], row.id == n?.id, n?.playing == true) { r.play(row.id) } }
             }
         }
-    }
-}
-
-@Composable
-private fun NowPlaying(n: TvNow, picture: androidx.compose.ui.graphics.ImageBitmap?) {
-    val r = App.it.remote
-    // The television reports each second; a seek shows at once rather than on the next report.
-    var pos by remember(n.id) { mutableLongStateOf(n.pos) }
-    LaunchedEffect(n.pos) { pos = n.pos }
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Art(picture, 64)
-            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(n.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                Text(n.feed, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        SeekBar(pos, n.dur) { pos = it; r.send("seek", "pos" to it) }
-        TransportKeys(n.playing, n.prev, n.back, n.fwd, 56, LocalContentColor.current, n.folder,
-            prev = { r.send("prev") }, rewind = { pos = (pos - n.back * 1000L).coerceAtLeast(0); r.send("back") }, toggle = { r.send("toggle") },
-            forward = { pos = (pos + n.fwd * 1000L).coerceAtMost(n.dur); r.send("forward") }, next = { r.send("next") })
-        Spacer(Modifier.height(8.dp))
-        SpeedChips(n.speed) { r.send("speed", "speed" to it.toDouble()) }
     }
 }
 
@@ -162,7 +192,7 @@ private fun TvEpisode(row: TvRow, picture: androidx.compose.ui.graphics.ImageBit
 }
 
 @Composable
-private fun Art(picture: androidx.compose.ui.graphics.ImageBitmap?, size: Int) {
-    val m = Modifier.size(size.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+private fun Art(picture: androidx.compose.ui.graphics.ImageBitmap?, size: Int, corner: Int = 10) {
+    val m = Modifier.size(size.dp).clip(RoundedCornerShape(corner.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
     if (picture != null) Image(picture, null, m, contentScale = ContentScale.Crop) else Box(m)
 }

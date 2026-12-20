@@ -54,7 +54,7 @@ class Nav {
     var prefill by mutableStateOf("")
     fun go(r: String) { if (stack.lastOrNull() != r) stack.add(r) }
     fun back() { stack.removeLastOrNull() }
-    companion object { val TABS = listOf("podcasts", "inbox", "queue", "downloads") }
+    companion object { val TABS = listOf("podcasts", "inbox", "queue", "downloads", "remote") }
 }
 
 val CardShape = RoundedCornerShape(20.dp)
@@ -70,7 +70,6 @@ fun TabHeader(nav: Nav, title: String, sub: String?, actions: @Composable RowSco
         Row(Modifier.padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Search podcasts", Modifier.weight(1f).padding(start = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            IconButton({ nav.go("remote") }) { Icon(Icons.Default.Tv, "TV remote") }
             IconButton({ nav.go("settings") }) { Icon(Icons.Default.Settings, "Settings") }
         }
     }
