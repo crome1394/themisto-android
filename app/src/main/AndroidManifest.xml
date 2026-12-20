@@ -83,6 +83,12 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
         </receiver>
+        <receiver android:name=".widget.PopupWidget" android:exported="false" android:label="@string/popup_widget_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_popup_info" />
+        </receiver>
+        <activity android:name=".widget.PlayerSheetActivity" android:exported="false" android:theme="@style/Theme.Themisto.Popup"
+            android:taskAffinity=".popup" android:excludeFromRecents="true" android:launchMode="singleTask" />
         <activity android:name=".widget.WidgetConfigActivity" android:exported="true" android:label="Widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
         </activity>

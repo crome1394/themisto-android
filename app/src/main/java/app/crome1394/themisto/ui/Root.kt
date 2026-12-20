@@ -191,7 +191,7 @@ private fun MiniPlayer(nav: Nav) {
 }
 
 @Composable
-private fun MiniControls(now: Now.State, folder: Boolean) {
+internal fun MiniControls(now: Now.State, folder: Boolean) {
     val m by App.it.link.controller.collectAsState()
     val clock = rememberClock(m, now)
     var pos by clock.pos

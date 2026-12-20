@@ -1,4 +1,6 @@
 <resources>
     <string name="app_name">Themisto</string>
     <string name="widget_description">Player and queue</string>
+    <string name="popup_widget_label">Themisto pop-up player</string>
+    <string name="popup_widget_description">One row; tap it for the full player controls over the home screen</string>
 </resources>

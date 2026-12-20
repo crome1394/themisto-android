@@ -49,12 +49,15 @@ data class WidgetStyle(
         val THEMES = listOf("System", "Light", "Dark", "Black", "App theme")
         /** Text and button color: matching the background, or fixed for see-through widgets. */
         val INKS = listOf("Match", "White", "Black")
-        val TAPS = listOf("Player", "Queue", "Inbox", "Podcasts")
-        val TAP_ROUTES = listOf("player", "queue", "inbox", "podcasts")
+        val TAPS = listOf("Player", "Queue", "Inbox", "Podcasts", "Pop-up player")
+        val TAP_ROUTES = listOf("player", "queue", "inbox", "podcasts", "popup")
+        const val TAP_POPUP = 4
+        /** The pop-up widget starts as one row that opens the sheet. */
+        private val POPUP_DEFAULT = WidgetStyle(tap = TAP_POPUP, list = false)
         private fun sp(c: Context) = c.getSharedPreferences("widgets", Context.MODE_PRIVATE)
         fun load(c: Context, id: Int): WidgetStyle {
-            val o = sp(c).getString("$id", null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return WidgetStyle()
-            val d = WidgetStyle()
+            val d = if (PlayerWidget.isPopup(c, id)) POPUP_DEFAULT else WidgetStyle()
+            val o = sp(c).getString("$id", null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return d
             return WidgetStyle(o.optInt("theme", d.theme), o.optInt("opacity", d.opacity), o.optBoolean("art", d.art), o.optBoolean("title", d.title),
                 o.optBoolean("feed", d.feed), o.optBoolean("progress", d.progress), o.optBoolean("back", d.back), o.optBoolean("forward", d.forward),
                 o.optBoolean("next", d.next), o.optBoolean("speed", d.speed), o.optBoolean("inbox", d.inbox), o.optBoolean("list", d.list),
@@ -67,7 +70,10 @@ data class WidgetStyle(
 /** Everything a widget shows, read once and drawn into all of them. */
 class WidgetData(val now: Row?, val playing: Boolean, val pos: Long, val dur: Long, val art: Bitmap?, val queue: List<Row>, val inbox: Int, val speed: Float)
 
-class PlayerWidget : AppWidgetProvider() {
+/** The same widget, placed as one row whose tap opens the pop-up player. */
+class PopupWidget : PlayerWidget()
+
+open class PlayerWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = refresh(c)
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = refresh(c)
     override fun onDeleted(c: Context, ids: IntArray) = ids.forEach { WidgetStyle.delete(c, it) }
@@ -94,7 +100,12 @@ class PlayerWidget : AppWidgetProvider() {
             }
         }
 
-        fun ids(c: Context) = AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c, PlayerWidget::class.java))
+        fun ids(c: Context): IntArray {
+            val m = AppWidgetManager.getInstance(c)
+            return m.getAppWidgetIds(ComponentName(c, PlayerWidget::class.java)) + m.getAppWidgetIds(ComponentName(c, PopupWidget::class.java))
+        }
+
+        fun isPopup(c: Context, id: Int) = AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider?.className == PopupWidget::class.java.name
 
         suspend fun data(c: Context): WidgetData = withContext(Dispatchers.IO) {
             val repo = App.it.repo
@@ -151,8 +162,8 @@ class PlayerWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.forward, action(c, "forward", 0))
             v.setOnClickPendingIntent(R.id.next, action(c, "next", 0))
             v.setOnClickPendingIntent(R.id.speed, action(c, "speed", 0))
-            v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, 20 + s.tap,
-                MainActivity.intent(c, WidgetStyle.TAP_ROUTES[s.tap]), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            val open = if (s.tap == WidgetStyle.TAP_POPUP) PlayerSheetActivity.intent(c) else MainActivity.intent(c, WidgetStyle.TAP_ROUTES[s.tap.coerceIn(0, 3)])
+            v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, 20 + s.tap, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             return v
         }
 
