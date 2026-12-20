@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (2026-12-20)
+
+- TV remote: a Remote tab after Downloads works Themisto for Android TV over the local network. Pair
+  once with the code the television shows; then see its queue and inbox, tap an episode to play it
+  there, and use a player like the mini player that follows the television each second. Nothing from
+  the television is stored on the phone, and it connects only while the tab is open.
+
 ## 0.3.0 (2026-12-20)
 
 - Pop-up player widget: a one-row widget with the Themisto icon. Tap it and the player's controls slide

@@ -126,3 +126,17 @@ Pure black turns off pixels on OLED screens.
 
 In AntennaPod: Settings, Import/Export, OPML export. In Themisto: **+**, Import OPML file. Subscriptions
 move; listening positions don't.
+
+## TV remote
+
+The **Remote** tab, after Downloads, works Themisto on an Android TV from the phone. The phone only
+sends commands and shows what the television reports; the podcasts, downloads and positions stay on the
+television, and the phone connects only while the tab is open. It works on the local network only.
+
+| | |
+|---|---|
+| Televisions | Each one running Themisto for TV appears as a chip above the player. The television doesn't need Themisto open |
+| Pairing | The first time, the television shows a four-digit code; type it on the phone. ⋮, Forget undoes it on both |
+| Lists | The television's queue and inbox, in its own order. Tap an episode and the television opens its player and plays it. Refresh reads them again |
+| Player | Like the mini player: tap or swipe up for the ruler, skips, previous, next and speed; swipe down to hide them. It follows the television each second, including what its own remote does |
+

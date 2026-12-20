@@ -36,6 +36,7 @@ More in the [screenshot gallery](docs/screenshots.md).
 | **Themes** | Nine choices, each light and dark, plus pure black. |
 | **Widget** | Transparency, colors, text size, buttons and queue, set for each widget. A one-row pop-up widget opens the player's controls over the home screen. |
 | **Car** | Browse, search and voice in Android Auto. |
+| **TV remote** | Work Themisto for Android TV from the phone: its queue and inbox, and a player like the phone's. Local network only. |
 | **Yours** | OPML in and out, saved episodes, logins for private feeds. |
 
 ## Quick start
