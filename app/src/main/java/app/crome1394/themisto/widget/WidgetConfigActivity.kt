@@ -36,6 +36,7 @@ class WidgetConfigActivity : ComponentActivity() {
         setContent {
             ThemistoTheme {
                 var s by remember { mutableStateOf(WidgetStyle.load(this, id)) }
+                val popup = remember { PlayerWidget.isPopup(this, id) }
                 var data by remember { mutableStateOf<WidgetData?>(null) }
                 LaunchedEffect(Unit) { data = PlayerWidget.data(this@WidgetConfigActivity) }
                 Scaffold(topBar = { TopAppBar({ Text("Widget") }) }, bottomBar = {
@@ -50,7 +51,7 @@ class WidgetConfigActivity : ComponentActivity() {
                             data?.let { d ->
                                 AndroidView({ FrameLayout(it) }, Modifier.fillMaxWidth().height(h.dp)) { f ->
                                     f.removeAllViews()
-                                    f.addView(PlayerWidget.views(this@WidgetConfigActivity, s, d, 320, h).apply(this@WidgetConfigActivity, f))
+                                    f.addView(PlayerWidget.views(this@WidgetConfigActivity, s, d, 320, h, popup).apply(this@WidgetConfigActivity, f))
                                 }
                             }
                         }
@@ -68,13 +69,16 @@ class WidgetConfigActivity : ComponentActivity() {
                             Check("Inbox count", s.inbox) { s = s.copy(inbox = it) }
                             Check("Progress", s.progress) { s = s.copy(progress = it) }
                             Check("Queue, when the widget is tall enough", s.list) { s = s.copy(list = it) }
-                            Head("Buttons")
-                            Check("Skip back", s.back) { s = s.copy(back = it) }
-                            Check("Skip forward", s.forward) { s = s.copy(forward = it) }
-                            Check("Next in queue", s.next) { s = s.copy(next = it) }
-                            Check("Speed", s.speed) { s = s.copy(speed = it) }
-                            Head("Tapping the widget opens")
-                            Chips(WidgetStyle.TAPS, s.tap) { s = s.copy(tap = it) }
+                            // The pop-up widget has no buttons and always opens the pop-up player.
+                            if (!popup) {
+                                Head("Buttons")
+                                Check("Skip back", s.back) { s = s.copy(back = it) }
+                                Check("Skip forward", s.forward) { s = s.copy(forward = it) }
+                                Check("Next in queue", s.next) { s = s.copy(next = it) }
+                                Check("Speed", s.speed) { s = s.copy(speed = it) }
+                                Head("Tapping the widget opens")
+                                Chips(WidgetStyle.TAPS, s.tap) { s = s.copy(tap = it) }
+                            }
                             Spacer(Modifier.height(16.dp))
                         }
                     }

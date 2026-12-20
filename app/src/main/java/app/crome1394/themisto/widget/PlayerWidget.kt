@@ -95,7 +95,7 @@ open class PlayerWidget : AppWidgetProvider() {
                     val land = app.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                     val w = o.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
                     val h = o.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110)
-                    m.updateAppWidget(id, views(app, WidgetStyle.load(app, id), data, w, h))
+                    m.updateAppWidget(id, views(app, WidgetStyle.load(app, id), data, w, h, isPopup(app, id)))
                 }
             }
         }
@@ -117,7 +117,8 @@ open class PlayerWidget : AppWidgetProvider() {
                 row?.let { Art.small(c, it.e.feedId, 192, it.e) }, queue.filter { it.e.id != row?.e?.id }, repo.episodes.inboxCount().first(), Now.speed.value.takeIf { it > 0 } ?: App.it.prefs.speed.value)
         }
 
-        fun views(c: Context, s: WidgetStyle, d: WidgetData, width: Int, height: Int): RemoteViews {
+        /** With [popup], the widget only shows what's playing: its sheet has every control, so the buttons would repeat them. */
+        fun views(c: Context, s: WidgetStyle, d: WidgetData, width: Int, height: Int, popup: Boolean = false): RemoteViews {
             val v = RemoteViews(c.packageName, R.layout.widget)
             val col = Colors(c, s.theme, s.ink)
             col.set(v, R.id.bg, "setColorFilter", col.bg)
@@ -140,7 +141,8 @@ open class PlayerWidget : AppWidgetProvider() {
             v.setImageViewResource(R.id.play, if (d.playing) R.drawable.ic_pause else R.drawable.ic_play)
             for (b in listOf(R.id.back, R.id.play, R.id.forward, R.id.next)) col.set(v, b, "setColorFilter", col.text)
             col.set(v, R.id.speed, "setTextColor", col.text)
-            show(v, R.id.back, s.back); show(v, R.id.forward, s.forward); show(v, R.id.next, s.next); show(v, R.id.speed, s.speed)
+            show(v, R.id.back, s.back && !popup); show(v, R.id.forward, s.forward && !popup); show(v, R.id.next, s.next && !popup); show(v, R.id.speed, s.speed && !popup)
+            show(v, R.id.play, !popup)
             v.setTextViewText(R.id.speed, speedText(d.speed))
 
             // The list takes whatever height the player part leaves.
@@ -162,7 +164,7 @@ open class PlayerWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.forward, action(c, "forward", 0))
             v.setOnClickPendingIntent(R.id.next, action(c, "next", 0))
             v.setOnClickPendingIntent(R.id.speed, action(c, "speed", 0))
-            val open = if (s.tap == WidgetStyle.TAP_POPUP) PlayerSheetActivity.intent(c) else MainActivity.intent(c, WidgetStyle.TAP_ROUTES[s.tap.coerceIn(0, 3)])
+            val open = if (popup || s.tap == WidgetStyle.TAP_POPUP) PlayerSheetActivity.intent(c) else MainActivity.intent(c, WidgetStyle.TAP_ROUTES[s.tap.coerceIn(0, 3)])
             v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, 20 + s.tap, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             return v
         }
