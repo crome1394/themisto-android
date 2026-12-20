@@ -267,7 +267,8 @@ fun EpisodeRow(r: Row, nav: Nav, showFeed: Boolean = true, showHost: Boolean = f
             Row(
                 Modifier.fillMaxWidth()
                     // Inside the clickable, so a finished drag uses up the release before it counts as a tap.
-                    .let { m -> if (drag == null) m.combinedClickable(onLongClick = { menu = true }, onLongClickLabel = "More", onClick = click)
+                    // Where episodes can be selected, holding one selects it; elsewhere it opens the menu.
+                    .let { m -> if (drag == null) m.combinedClickable(onLongClick = { if (sel != null) sel.toggle(r.e.id) else menu = true }, onLongClickLabel = if (sel != null) "Select" else "More", onClick = click)
                         else m.clickable(onClick = click).then(drag { menu = true }) }
                     .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
