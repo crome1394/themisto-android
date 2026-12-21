@@ -53,13 +53,18 @@ val appShown = MutableStateFlow(0)
 class PlayerLink(private val c: Context) {
     val controller = MutableStateFlow<MediaController?>(null)
     val error = MutableStateFlow<String?>(null)
-    private var wanted = false
+    /**
+     * How many screens hold the link. The app and the widget's pop-up player share it, and opening
+     * the app from the pop-up stops the pop-up after the app has started: the pop-up's close must
+     * not hang up on the app.
+     */
+    private var users = 0
 
     suspend fun open() {
-        wanted = true
+        users++
         if (controller.value != null) return
         val m = connect(c)
-        if (!wanted || controller.value != null) { m.release(); return }
+        if (users == 0 || controller.value != null) { m.release(); return }
         m.addListener(object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) { error.value = "Can't play this episode: ${e.cause?.message ?: e.errorCodeName}" }
         })
@@ -67,7 +72,8 @@ class PlayerLink(private val c: Context) {
     }
 
     fun close() {
-        wanted = false
+        users = (users - 1).coerceAtLeast(0)
+        if (users > 0) return
         // Hand back the video surface first: once released, this controller can't tell the service
         // that its TextureView went away, and the service would keep feeding the decoder a dead
         // surface ("Decoder init failed" on the next video episode).

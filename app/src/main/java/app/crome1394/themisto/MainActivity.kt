@@ -50,7 +50,10 @@ class MainActivity : ComponentActivity() {
             if (t >= 0) nav.tab = t else nav.stack.add(r)
         }
         if (i.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) lifecycleScope.launch {
-            runCatching { App.it.link.open(); App.it.link.playSearch(i.getStringExtra(SearchManager.QUERY).orEmpty()) }
+            runCatching {
+                App.it.link.open()
+                try { App.it.link.playSearch(i.getStringExtra(SearchManager.QUERY).orEmpty()) } finally { App.it.link.close() }
+            }
         }
         val url = when (i.action) {
             Intent.ACTION_VIEW -> i.dataString
