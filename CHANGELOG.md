@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 (2026-12-21)
+
+- Opening the app from the pop-up player no longer leaves the app unable to play until you leave
+  it and come back.
+
 ## 0.5.0 (2026-12-20)
 
 - Send your podcasts to a television: after pairing, or from ⋮ in the Remote tab or Settings, TV remote.
